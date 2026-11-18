@@ -2,7 +2,9 @@
 //! sidecar, runs), for machines where nobody can click through it. Started by
 //! TABLE_EXTRACT_SMOKE_TEST, a JSON object the window reads with `dev_smoke_config`:
 //!
-//!     {"inputs": ["/abs/doc.pdf"], "output_dir": "/abs/results", "server_url": "http://127.0.0.1:8000/v1/chat/completions"}
+//! ```text
+//! {"inputs": ["/abs/doc.pdf"], "output_dir": "/abs/results", "server_url": "http://127.0.0.1:8000/v1/chat/completions"}
+//! ```
 //!
 //! The window runs app/src/dev/smoke.ts and reports with `dev_smoke_report`,
 //! which prints the result and quits the app (exit code 0 or 1).
