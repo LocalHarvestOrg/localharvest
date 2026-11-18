@@ -26,6 +26,8 @@ Test the installers, write the release notes on GitHub, then publish:
 gh release edit v0.3.0 --draft=false --latest
 ```
 
+Versions are labelled beta in their title and notes. Do not use GitHub's "pre-release" flag for them: `releases/latest` skips pre-releases, so the README's download link would stop moving forward.
+
 A published version never changes; a fix is a new version. The file names are the same in every version, so `releases/latest/download/<file>` always gives the newest one (the README links to it).
 
 ## Building the Mac app by hand

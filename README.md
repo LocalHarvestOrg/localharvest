@@ -4,6 +4,8 @@ LocalHarvest finds the ownership tables in PDF documents (registers of members, 
 
 A desktop app for macOS, Windows and Linux, made by OsloMet, ICIJ and NRK.
 
+> **Beta.** LocalHarvest is still being tested. Models make mistakes, so check the results against the documents before relying on them.
+
 ## Documents stay on your computer
 
 - The model runs locally (llama.cpp). The app only sends pages to a model server on this computer. The command line refuses any other address unless you explicitly set `server.allow_remote`, which you should leave off for sensitive documents.
@@ -24,6 +26,8 @@ The app is not signed yet, so the system warns the first time:
 
 - **macOS**: open it once and close the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 - **Windows**: on "Windows protected your PC", click **More info**, then **Run anyway**.
+
+The installers are not signed, so check the download against the SHA-256 checksum shown on the Releases page.
 
 The smallest recommended models need 9–12 GB of memory the GPU can use (an Apple Silicon Mac with 24 GB, or an NVIDIA GPU with 16 GB), and 10–20 GB of disk. The app checks your computer and recommends a model that fits.
 
