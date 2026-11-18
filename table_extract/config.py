@@ -86,7 +86,7 @@ def _check_local(url: str, allow_remote: bool) -> str:
     if not allow_remote and parsed.hostname not in LOCAL_HOSTS:
         raise ValueError(
             f"{url} is not on this machine. Page images would leave it, so only "
-            "localhost servers are allowed (see the README's data security section)."
+            "localhost servers are allowed (see 'Documents stay on your computer' in the README)."
         )
     return url
 
