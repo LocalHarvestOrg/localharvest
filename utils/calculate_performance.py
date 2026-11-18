@@ -240,8 +240,8 @@ def main() -> None:
         description="Evaluate model predictions against ground truth.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument('predictions_file', nargs='?',  help="Path to predictions CSV/JSON", default="/home/mfridman/olsomet-table-extract/output_qianfan.csv")
-    parser.add_argument('ground_truth_file', nargs='?',  help="Path to ground truth CSV/JSON", default="/home/ubuntu/data/template_extraction_0/Template_KYC_Manual - Annotation.csv")
+    parser.add_argument('predictions_file', help="Path to predictions CSV/JSON")
+    parser.add_argument('ground_truth_file', help="Path to ground truth CSV/JSON")
     parser.add_argument('--name-threshold',    type=float, default=0.6)
     parser.add_argument('--address-threshold', type=float, default=0.6)
     parser.add_argument('--company-threshold', type=float, default=0.6)

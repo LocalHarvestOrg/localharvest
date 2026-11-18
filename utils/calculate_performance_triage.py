@@ -79,8 +79,8 @@ def main() -> None:
         description="Evaluate model predictions against ground truth.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument('predictions_file', nargs='?',  help="Path to predictions CSV/JSON", default="/home/oiho/olsomet-table-extract/output_triage")
-    parser.add_argument('ground_truth_file', nargs='?',  help="Path to ground truth CSV/JSON", default="/home/oihho/data/Triage annotation - annotations.csv")
+    parser.add_argument('predictions_file', help="Folder with the run's triage.csv")
+    parser.add_argument('ground_truth_file', help="Path to ground truth CSV/JSON")
     args = parser.parse_args()
 
     print(f"Loading predictions : {args.predictions_file}")
