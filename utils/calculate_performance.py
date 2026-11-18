@@ -293,11 +293,7 @@ def main() -> None:
     matched_df = reorder_cols(sort_rows(pd.concat(matched_all), ["pred__filename", "pred__page"]))
     fp_df = sort_rows(pd.concat(fp_all), ["pred__filename", "pred__page"])
     print()
-    if fn_all[0].empty:
-        fn_df = pd.DataFrame()
-        
-    else:
-        fn_df = pd.concat(fn_all).sort_values(by="gt_Document")
+    fn_df = sort_rows(pd.concat(fn_all), "gt_Document")
     metrics = calc_metrics(fp_df, matched_df, fn_df, 'overall_match')
 
     out_dir = Path(os.path.join(os.path.split(args.predictions_file)[0], "evaluation"))
