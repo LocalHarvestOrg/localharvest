@@ -37,6 +37,7 @@ cd app && npm run release       # builds the app and the .dmg
 
 The results are in `app/src-tauri/target/release/bundle/` (`macos/LocalHarvest.app`, `dmg/LocalHarvest_<version>_aarch64.dmg`). Run `build_sidecar.sh` again whenever the Python code changes. Plain `npm run tauri build` makes an app without the sidecar, which does not start.
 
+- `build_sidecar.sh` also puts `THIRD_PARTY_NOTICES.txt` in the sidecar folder, so they ship with the app. `packaging/third_party_notices.py` collects the notices from the Python, npm and Rust packages in the build.
 - The sidecar is `packaging/sidecar.spec`, built in its own `.venv_build` with only `packaging/requirements_sidecar.txt` (same versions as `requirements_extract.txt`). Runs record the git commit the app was built from, written in at build time.
 - It uses uv's own Python, not pyenv's or Homebrew's, which would tie the app to the build machine's macOS. numpy sets the floor: **macOS 14 or later**.
 - **Apple Silicon only**: PyInstaller cannot cross-build.
