@@ -218,7 +218,10 @@ def load_file(path: str) -> pd.DataFrame:
         #data.fillna("", inplace=True)
         string_cols = data.select_dtypes(include=['object', 'string']).columns
         data[string_cols] = data[string_cols].fillna("")
-        return data
+        # A column with no value at all is read as numbers
+        data[data.columns[data.isna().all()]] = ""
+        # The pipeline calls it main_entity
+        return data.rename(columns={'main_entity': 'company_name'})
     elif suffix == '.json':
         print("JSON support not implemented")
         return pd.read_json(p)
@@ -233,7 +236,11 @@ def reorder_cols(df):
         'relation_address_match','gt_relation_country','pred_relation_country','relation_country_match',
         'gt_relation_nationality','pred_relation_nationality','relation_nationality_match','gt_relation_type','pred_relation_type', 'relation_type_match',
         'gt_relationship','pred_relationship','relationship_match', 'overall_match','pred_NOTES', 'gt_Responsible', 'gt_NOTES'  ]
-    return df[match_col_reorder]
+    return df[[col for col in match_col_reorder if col in df.columns]]
+
+def sort_rows(df, by):
+    """Sorted, for a table that may be empty and so have no columns."""
+    return df.sort_values(by=by) if not df.empty else df
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -283,8 +290,8 @@ def main() -> None:
         fp_all.append(fp_df)
         fn_all.append(fn_df)
         matched_all.append(matched_df)
-    matched_df = reorder_cols(pd.concat(matched_all).sort_values(by=["pred__filename", "pred__page"]))
-    fp_df = pd.concat(fp_all).sort_values(by=["pred__filename", "pred__page"])
+    matched_df = reorder_cols(sort_rows(pd.concat(matched_all), ["pred__filename", "pred__page"]))
+    fp_df = sort_rows(pd.concat(fp_all), ["pred__filename", "pred__page"])
     print()
     if fn_all[0].empty:
         fn_df = pd.DataFrame()

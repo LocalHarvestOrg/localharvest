@@ -86,7 +86,7 @@ def main() -> None:
     print(f"Loading predictions : {args.predictions_file}")
     # get  the files (prediction + time if exist)
     predictions_dir = Path(args.predictions_file)
-    files = [file for file in predictions_dir.iterdir() if 'triage' in file.name]
+    files = [file for file in predictions_dir.iterdir() if 'triage' in file.name and file.suffix == '.csv']
     # prediction file 
     pred_file = [file for file in files if 'times' not in file.name]
     if not pred_file:
