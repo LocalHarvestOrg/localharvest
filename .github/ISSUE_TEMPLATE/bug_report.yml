@@ -1,0 +1,53 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not include real documents, page images, extracted rows, names or file names.** This tracker is public. For a security problem, use a private report instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: And what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Never use a real document. If you can, reproduce it with one you made up.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: LocalHarvest version
+      description: Shown under About in the app, or the commit if you run from source.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS (Apple Silicon)
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Computer and model
+      description: For example, "M3 with 36 GB, Qwen3.5-9B Q8" or "RTX 4080 with 16 GB, Gemma 4 12B".
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Check them first and remove any document names or content.
+      render: text

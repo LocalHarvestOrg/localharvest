@@ -82,3 +82,7 @@ All options are in [docs/command-line.md](docs/command-line.md).
 
 Working: the local llama.cpp pipeline in the app and on the command line, releases for the three systems.
 Not yet: Apple and Windows code signing, an in-app updater, searching Hugging Face for other models from the app, and using a remote vLLM server from the app. The Windows and Linux builds have not been tried on real machines.
+
+## Contributing
+
+Bug reports, tests on real machines and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and please never post real documents. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
