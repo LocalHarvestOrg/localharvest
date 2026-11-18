@@ -17,15 +17,11 @@ Outputs (written to --output-dir):
 """
 
 import argparse
-import re
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 
 
@@ -94,12 +90,6 @@ def main() -> None:
     
     p = load_file(pred_file[0])
 
-    times_file = [file for file in files if 'times' in file.name]
-    if times_file:
-        t = load_file(times_file[0])
-    else: 
-        print("no file containing times, will procede without it")
-    
 
     print(f"Loading ground truth: {args.ground_truth_file}")
     gt = load_file(args.ground_truth_file)
