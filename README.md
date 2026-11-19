@@ -86,3 +86,9 @@ Not yet: Apple and Windows code signing, an in-app updater, searching Hugging Fa
 ## Contributing
 
 Bug reports, tests on real machines and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and please never post real documents. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+LocalHarvest is in beta, and the project partners are still choosing its license. Until then, all rights are reserved. You may install and use the beta to test and evaluate it. It is provided "as is", without warranty of any kind.
+
+The installers include the licenses of the third-party software they contain.
