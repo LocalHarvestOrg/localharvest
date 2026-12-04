@@ -105,7 +105,7 @@ The app starts one `llama-server` for the vision model, always with `--offline`,
 
 ## Data security
 
-The documents are sensitive and must never leave the machine (see the README's data security section).
+The documents are sensitive and must never leave the machine (see "Documents stay on your computer" in the README).
 
 - **Network access is limited to two components**: the model manager (model files) and the runtime manager (llama.cpp binaries). Neither sends anything about the documents. Everything else runs with `HF_HUB_OFFLINE=1` and `HF_HUB_DISABLE_TELEMETRY=1`. The UI shows when the app is online, and an air-gapped setting turns both components off.
 - **Documents are read in place.** Native dialogs and drag and drop give real paths; documents are never copied into the app's storage.

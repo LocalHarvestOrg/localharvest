@@ -1,3 +1,4 @@
+import argparse
 import pandas as pd
 import json
 from pathlib import Path
@@ -134,6 +135,8 @@ def convert_csv_to_ftm(csv_path: Path, output_folder: Path):
                 json.dump({"entities": ftm_entities}, f, indent=2, ensure_ascii=False)
 
 if __name__ == "__main__":
-    csv_path = Path("/home/ubuntu/data/template_extraction_0/Template_KYC_Manual - Annotation.csv")
-    output_folder = Path("/home/ubuntu/data/template_extraction_0/FTM_output_ground_truth")
-    convert_csv_to_ftm(csv_path, output_folder)
+    parser = argparse.ArgumentParser(description="Convert an annotation CSV to FollowTheMoney JSON files, one per document.")
+    parser.add_argument("csv_path", type=Path, help="Annotation CSV")
+    parser.add_argument("output_folder", type=Path, help="Folder for the JSON files")
+    args = parser.parse_args()
+    convert_csv_to_ftm(args.csv_path, args.output_folder)

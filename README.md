@@ -4,9 +4,11 @@ LocalHarvest finds the ownership tables in PDF documents (registers of members, 
 
 A desktop app for macOS, Windows and Linux, made by OsloMet, ICIJ and NRK.
 
+> **Beta.** LocalHarvest is still being tested. Models make mistakes, so check the results against the documents before relying on them.
+
 ## Documents stay on your computer
 
-- The model runs locally (llama.cpp). Pages are only ever sent to a model server on this computer; any other address is refused.
+- The model runs locally (llama.cpp). The app only sends pages to a model server on this computer. The command line refuses any other address unless you explicitly set `server.allow_remote`, which you should leave off for sensitive documents.
 - The internet is used only to download llama.cpp and the model, once. After that, the **Offline** switch in the app blocks all network access.
 - No telemetry, no analytics, nothing loaded from the web.
 
@@ -24,6 +26,8 @@ The app is not signed yet, so the system warns the first time:
 
 - **macOS**: open it once and close the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 - **Windows**: on "Windows protected your PC", click **More info**, then **Run anyway**.
+
+The installers are not signed, so check the download against the SHA-256 checksum shown on the Releases page.
 
 The smallest recommended models need 9–12 GB of memory the GPU can use (an Apple Silicon Mac with 24 GB, or an NVIDIA GPU with 16 GB), and 10–20 GB of disk. The app checks your computer and recommends a model that fits.
 
@@ -78,3 +82,13 @@ All options are in [docs/command-line.md](docs/command-line.md).
 
 Working: the local llama.cpp pipeline in the app and on the command line, releases for the three systems.
 Not yet: Apple and Windows code signing, an in-app updater, searching Hugging Face for other models from the app, and using a remote vLLM server from the app. The Windows and Linux builds have not been tried on real machines.
+
+## Contributing
+
+Bug reports, tests on real machines and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and please never post real documents. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+LocalHarvest is in beta, and the project partners are still choosing its license. Until then, all rights are reserved. You may install and use the beta to test and evaluate it. It is provided "as is", without warranty of any kind.
+
+The installers include the licenses of the third-party software they contain.

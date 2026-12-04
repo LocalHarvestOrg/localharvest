@@ -32,7 +32,7 @@
     "@vue/compiler-sfc": "3.5.44",
     "@vue/test-utils": "2.5.1",
     "@vue/tsconfig": "0.9.1",
-    "happy-dom": "21.0.3",
+    "happy-dom": "21.0.4",
     "sass": "1.105.2",
     "typescript": "5.9.3",
     "unplugin-icons": "24.0.0",

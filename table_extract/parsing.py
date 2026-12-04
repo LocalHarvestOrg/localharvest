@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from .schema import BUILTIN_FIELDS, ENTITY_FIELDS, FIELDS, ROW_FIELDS
+from .schema import BUILTIN_FIELDS, ENTITY_FIELDS, ROW_FIELDS
 
 _FENCE = re.compile(r"^```json|^```|```$", flags=re.MULTILINE)
 

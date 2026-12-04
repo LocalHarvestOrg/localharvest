@@ -17,15 +17,11 @@ Outputs (written to --output-dir):
 """
 
 import argparse
-import re
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 
 
@@ -79,14 +75,14 @@ def main() -> None:
         description="Evaluate model predictions against ground truth.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument('predictions_file', nargs='?',  help="Path to predictions CSV/JSON", default="/home/oiho/olsomet-table-extract/output_triage")
-    parser.add_argument('ground_truth_file', nargs='?',  help="Path to ground truth CSV/JSON", default="/home/oihho/data/Triage annotation - annotations.csv")
+    parser.add_argument('predictions_file', help="Folder with the run's triage.csv")
+    parser.add_argument('ground_truth_file', help="Path to ground truth CSV/JSON")
     args = parser.parse_args()
 
     print(f"Loading predictions : {args.predictions_file}")
     # get  the files (prediction + time if exist)
     predictions_dir = Path(args.predictions_file)
-    files = [file for file in predictions_dir.iterdir() if 'triage' in file.name]
+    files = [file for file in predictions_dir.iterdir() if 'triage' in file.name and file.suffix == '.csv']
     # prediction file 
     pred_file = [file for file in files if 'times' not in file.name]
     if not pred_file:
@@ -94,12 +90,6 @@ def main() -> None:
     
     p = load_file(pred_file[0])
 
-    times_file = [file for file in files if 'times' in file.name]
-    if times_file:
-        t = load_file(times_file[0])
-    else: 
-        print("no file containing times, will procede without it")
-    
 
     print(f"Loading ground truth: {args.ground_truth_file}")
     gt = load_file(args.ground_truth_file)

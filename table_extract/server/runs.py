@@ -66,7 +66,7 @@ def child_env(extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     env.update({
         "PYTHONUNBUFFERED": "1",
         "PYTHONIOENCODING": "utf-8",
-        # Nothing in a run may reach the network (see the README's data security section)
+        # Nothing in a run may reach the network (see "Documents stay on your computer" in the README)
         "HF_HUB_OFFLINE": "1",
         "HF_HUB_DISABLE_TELEMETRY": "1",
         "OTEL_SDK_DISABLED": "true",

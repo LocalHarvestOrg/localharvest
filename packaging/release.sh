@@ -109,6 +109,8 @@ mkdir -p "$BUILD"
 cp "app/src-tauri/target/release/bundle/dmg/LocalHarvest_${VERSION}_aarch64.dmg" "$BUILD/$DMG_NAME"
 
 cat > "$BUILD/notes.md" <<EOF
+**Beta.** LocalHarvest is still being tested. Check its results against the documents, and please report problems.
+
 LocalHarvest $VERSION, built from commit ${COMMIT:0:7} on $(date -u '+%Y-%m-%d').
 
 | File | For |
@@ -138,7 +140,7 @@ EOF
 gh release create "$TAG" "$BUILD/$DMG_NAME" \
   --draft \
   --target "$COMMIT" \
-  --title "LocalHarvest $VERSION" \
+  --title "LocalHarvest $VERSION (beta)" \
   --notes-file "$BUILD/notes.md"
 
 git tag --force --annotate "$TAG" --message "LocalHarvest $VERSION" "$COMMIT"

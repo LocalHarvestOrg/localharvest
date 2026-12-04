@@ -35,6 +35,10 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 cp -R "$WORK/dist/table-extract/." "$DEST/"
 
+# What the licenses ask to travel with the app. Tauri bundles this whole folder.
+[ -d app/node_modules ] || (cd app && npm ci)
+"$BIN/python$EXE" packaging/third_party_notices.py "$DEST/THIRD_PARTY_NOTICES.txt"
+
 # A quick check that the frozen program starts and has its package data
 "$DEST/table-extract$EXE" defaults > /dev/null
 echo "Sidecar ready in $DEST ($(du -sh "$DEST" | cut -f1))"
