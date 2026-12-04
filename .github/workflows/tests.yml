@@ -32,7 +32,8 @@ jobs:
           cache-dependency-path: requirements_extract.txt
 
       - name: Install the dependencies
-        run: pip install -r requirements_extract.txt ruff==0.17.5 uv==0.12.1
+        # uv comes from requirements_extract.txt, which pins it
+        run: pip install -r requirements_extract.txt ruff==0.17.5
 
       - name: Lint
         run: ruff check .
@@ -100,6 +101,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: app/src-tauri -> target
+
+      # The interface build lists the Rust crates with `cargo metadata --offline`
+      # (app/credits.ts), which fails until they are downloaded
+      - name: Download the Rust crates
+        run: cargo fetch --locked --manifest-path app/src-tauri/Cargo.toml
 
       # The shell embeds the built interface, so it must exist before compiling
       - name: Build the interface
