@@ -173,6 +173,19 @@ class SidecarTest(unittest.TestCase):
             f.writelines(lines)
 
 
+class RunnerCommand(unittest.TestCase):
+    def test_passes_utf8_mode_on(self):
+        # The Windows app's embedded Python ignores PYTHONUTF8: runs get -X utf8 like the sidecar
+        from types import SimpleNamespace
+        from table_extract.server import runs
+        for utf8_mode, expected in [(1, ["-X", "utf8"]), (0, [])]:
+            fake_sys = SimpleNamespace(executable="python", flags=SimpleNamespace(utf8_mode=utf8_mode))
+            with mock.patch.object(runs, "sys", fake_sys):
+                command = runs.default_runner_command(Path("run.json"), overwrite=False)
+            self.assertEqual(command, ["python", *expected, "-m", "table_extract", "run", "run.json",
+                                       "--stop-when-stdin-closes"])
+
+
 class About(SidecarTest):
     def test_libraries_match_the_sidecar_requirements(self):
         from table_extract.server.about import LIBRARIES
@@ -349,7 +362,8 @@ class StartRun(SidecarTest):
         self.assertEqual(RunConfig.model_validate(record["config"]).inputs, [self.pdf])
 
         process = self.popen.last
-        self.assertEqual(process.args, [sys.executable, "-m", "table_extract", "run",
+        utf8 = ["-X", "utf8"] if sys.flags.utf8_mode else []  # see RunnerCommand
+        self.assertEqual(process.args, [sys.executable, *utf8, "-m", "table_extract", "run",
                                         str(self.out / "run.json"), "--stop-when-stdin-closes"])
         self.assertEqual(process.kwargs["stdin"], subprocess.PIPE)
         if POSIX:

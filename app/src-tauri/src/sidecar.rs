@@ -11,8 +11,9 @@
 //!
 //! Which program to start (see `SidecarCommand::resolve`): the
 //! TABLE_EXTRACT_SIDECAR_COMMAND environment variable if set, else in
-//! development the repository's `.venv_extract` Python, else the frozen
-//! sidecar bundled with the app (step 5, packaging).
+//! development the repository's `.venv_extract` Python, else the sidecar
+//! bundled with the app: on Windows the embedded Python of
+//! packaging/embed_python.py, elsewhere the program frozen by PyInstaller.
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -85,14 +86,21 @@ impl SidecarCommand {
         })
     }
 
-    /// The frozen sidecar shipped with the app: `<app> serve` (packaging is step 5).
+    /// The sidecar shipped with the app. On Windows, `python.exe -X utf8 -m table_extract serve`
+    /// with python.org's signed python.exe: Defender blocks an unsigned program only our
+    /// build has (see packaging/embed_python.py). Elsewhere, the frozen `table-extract serve`.
     fn bundled(resource_dir: Option<PathBuf>) -> Result<Self, String> {
-        let name = if cfg!(windows) { "table-extract.exe" } else { "table-extract" };
+        let (program, args): (&[&str], &[&str]) = if cfg!(windows) {
+            // UTF-8 mode as an option: the embedded Python ignores PYTHON* variables
+            (&["python", "python.exe"], &["-X", "utf8", "-m", "table_extract", "serve"])
+        } else {
+            (&["table-extract"], &["serve"])
+        };
         let program = resource_dir
-            .map(|dir| dir.join("sidecar").join(name))
+            .map(|dir| program.iter().fold(dir.join("sidecar"), |path, part| path.join(part)))
             .filter(|path| path.exists())
             .ok_or_else(|| format!("The bundled sidecar was not found. Set {COMMAND_ENV} to start one."))?;
-        Ok(Self { program, args: vec!["serve".into()], cwd: None })
+        Ok(Self { program, args: args.iter().map(|arg| arg.to_string()).collect(), cwd: None })
     }
 }
 

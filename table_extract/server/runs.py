@@ -56,7 +56,10 @@ def default_runner_command(run_json: Path, overwrite: bool) -> List[str]:
     if getattr(sys, "frozen", False):  # PyInstaller: the app binary is the CLI
         command = [sys.executable, "run"]
     else:
-        command = [sys.executable, "-m", "table_extract", "run"]
+        # The Windows app's embedded Python ignores PYTHONUTF8, so its UTF-8 mode
+        # (an -X option, see sidecar.rs) is passed on to the run explicitly
+        utf8 = ["-X", "utf8"] if sys.flags.utf8_mode else []
+        command = [sys.executable, *utf8, "-m", "table_extract", "run"]
     command += [str(run_json), "--stop-when-stdin-closes"]
     return command + (["--overwrite"] if overwrite else [])
 

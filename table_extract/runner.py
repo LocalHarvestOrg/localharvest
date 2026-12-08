@@ -100,9 +100,12 @@ def same_run(record: Dict[str, Any], config: RunConfig) -> bool:
 
 
 def _git_commit() -> Optional[str]:
-    if getattr(sys, "frozen", False):  # the desktop app: written in at build time (packaging/sidecar.spec)
-        baked = Path(__file__).parent / "build_commit.txt"
-        return baked.read_text(encoding="utf-8").strip() or None if baked.exists() else None
+    # The desktop app: written in at build time (packaging/sidecar.spec, packaging/embed_python.py)
+    baked = Path(__file__).parent / "build_commit.txt"
+    if baked.exists():
+        return baked.read_text(encoding="utf-8").strip() or None
+    if getattr(sys, "frozen", False):
+        return None
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
                              capture_output=True, text=True, timeout=5)

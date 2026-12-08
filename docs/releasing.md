@@ -1,6 +1,6 @@
 # Releasing
 
-A release is the app with the sidecar frozen inside (PyInstaller), so users need neither Python nor this repository. llama.cpp and the models are not inside: the app downloads them.
+A release is the app with the sidecar inside (frozen with PyInstaller on macOS and Linux, python.org's embeddable Python on Windows), so users need neither Python nor this repository. llama.cpp and the models are not inside: the app downloads them.
 
 ## Publishing a version
 
@@ -49,6 +49,8 @@ The results are in `app/src-tauri/target/release/bundle/` (`macos/LocalHarvest.a
 `.github/workflows/release.yml` runs the same two steps on GitHub's runners when `release.sh` pushes a tag, and uploads to the draft. Run by hand (Actions → Release → Run workflow), it keeps the installers as workflow artifacts instead.
 
 - **Windows** (`windows-latest`): an NSIS installer for the current user, no administrator rights.
+  - The sidecar is not a PyInstaller program there but python.org's embeddable Python, with the same packages in `python\Lib\site-packages` (`packaging/embed_python.py`); the app starts `python.exe -X utf8 -m table_extract serve`. Managed computers run Defender's attack surface reduction rule against programs few computers have seen, which stopped the unsigned `table-extract.exe` ("Access is denied"). `python.exe` is signed by the Python Software Foundation and runs everywhere; `build_sidecar.sh` checks that signature.
+  - The embedded Python is pinned (`PYTHON_VERSION` and `PYTHON_SHA256` in `embed_python.py`), to a series python.org still builds Windows packages for (bugfix releases). Update both together.
 - **Linux** (`ubuntu-22.04`, the oldest available, because the app needs the build's glibc or newer): an AppImage and a `.deb`.
 
 A release takes about 15 minutes of runner time for Linux and 20 for Windows. The repository is public, so GitHub Actions is free.
@@ -58,4 +60,4 @@ A release takes about 15 minutes of runner time for Linux and 20 for Windows. Th
 Not done yet, so users see a warning the first time (the README says how to get past it).
 
 - **macOS**: the app is signed ad hoc. Developer ID signing and notarization need an Apple Developer ID and `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific) and `APPLE_TEAM_ID` set before `npm run release`. The sidecar's binaries must also be signed with that identity and the hardened runtime, which `build_sidecar.sh` does not do yet.
-- **Windows**: not signed, so SmartScreen warns.
+- **Windows**: not signed, so SmartScreen warns. Signing should leave the embedded Python's files as they are: they carry the Python Software Foundation's signature already.

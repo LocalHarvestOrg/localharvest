@@ -6,7 +6,9 @@ MIT, BSD and similar licences ask that their text travels with the software, so
 build_sidecar.sh runs this with the sidecar's Python and puts the result next to
 the sidecar. It covers:
 
-- the Python packages frozen in the sidecar, Python itself and PyInstaller's bootloader;
+- the Python packages in the sidecar and Python itself, plus PyInstaller's
+  bootloader where the sidecar is frozen (on Windows it is an embedded Python
+  instead, see embed_python.py, which calls `python_packages` with its folders);
 - the npm packages reachable from app/package.json's dependencies, and the
   dev packages whose content ends up in the interface (BUNDLED_DEV_PACKAGES);
 - the Rust crates compiled into the app on this platform.
@@ -119,7 +121,11 @@ def _requirement_name(line: str) -> str:
     return re.match(r"[A-Za-z0-9._-]+", line.strip()).group(0).lower().replace("_", "-")
 
 
-def python_packages(requirements: Path = REPO / "packaging" / "requirements_sidecar.txt") -> List[Package]:
+def python_packages(requirements: Path = REPO / "packaging" / "requirements_sidecar.txt",
+                    site_packages: Optional[Path] = None,
+                    embedded_python: Optional[Tuple[str, Path]] = None) -> List[Package]:
+    """The sidecar's packages, read from this Python's environment, or from
+    `site_packages` with `embedded_python` = (its version, its folder)."""
     lines = [line.strip() for line in requirements.read_text(encoding="utf-8").splitlines()]
     pinned = [_requirement_name(line) for line in lines if line and not line.startswith("#")]
     queue = [name for name in pinned if name not in PYTHON_BUILD_ONLY]
@@ -130,23 +136,32 @@ def python_packages(requirements: Path = REPO / "packaging" / "requirements_side
         if name in seen:
             continue
         seen.add(name)
-        try:
-            dist = importlib.metadata.distribution(name)
-        except importlib.metadata.PackageNotFoundError:
+        if site_packages:
+            dist = next(iter(importlib.metadata.distributions(name=name, path=[str(site_packages)])), None)
+        else:
+            try:
+                dist = importlib.metadata.distribution(name)
+            except importlib.metadata.PackageNotFoundError:
+                dist = None
+        if dist is None:
             continue  # a dependency for another platform
         packages.append(_python_package(dist))
         for requirement in dist.requires or []:
             requirement_name, _, marker = requirement.partition(";")
             if "extra ==" not in marker:
                 queue.append(_requirement_name(requirement_name))
-    try:
-        packages.append(_python_package(importlib.metadata.distribution("pyinstaller")))
-    except importlib.metadata.PackageNotFoundError:
-        pass  # outside the build environment
-
-    version = ".".join(str(n) for n in sys.version_info[:3])
-    base = Path(sys.base_prefix)
-    for candidate in (base / "LICENSE.txt", base / "lib" / f"python{sys.version_info[0]}.{sys.version_info[1]}" / "LICENSE.txt"):
+    if embedded_python:
+        version, base = embedded_python
+        candidates: Tuple[Path, ...] = (base / "LICENSE.txt",)
+    else:
+        try:
+            packages.append(_python_package(importlib.metadata.distribution("pyinstaller")))
+        except importlib.metadata.PackageNotFoundError:
+            pass  # outside the build environment
+        version = ".".join(str(n) for n in sys.version_info[:3])
+        base = Path(sys.base_prefix)
+        candidates = (base / "LICENSE.txt", base / "lib" / f"python{sys.version_info[0]}.{sys.version_info[1]}" / "LICENSE.txt")
+    for candidate in candidates:
         if candidate.is_file():
             packages.append(Package("Python", version, "PSF-2.0", [("LICENSE.txt", read_text(candidate))]))
             break
@@ -238,17 +253,21 @@ def cargo_packages(app: Path = APP) -> List[Package]:
     return packages
 
 
+def write(output: Path, python: List[Package]) -> None:
+    packages = [*python, *npm_packages(), *cargo_packages()]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(render(packages), encoding="utf-8", newline="\n")
+    missing = sorted(f"{p.name} {p.version}" for p in packages if not p.texts)
+    print(f"{output}: {len(packages)} packages, {len(missing)} without a licence file")
+    for name in missing:
+        print(f"  no licence file: {name}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    packages = [*python_packages(), *npm_packages(), *cargo_packages()]
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(render(packages), encoding="utf-8", newline="\n")
-    missing = sorted(f"{p.name} {p.version}" for p in packages if not p.texts)
-    print(f"{args.output}: {len(packages)} packages, {len(missing)} without a licence file")
-    for name in missing:
-        print(f"  no licence file: {name}")
+    write(args.output, python_packages())
     return 0
 
 
