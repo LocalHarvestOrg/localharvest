@@ -29,7 +29,7 @@ Design for a desktop application that lets non-technical users run the local (ll
 | Shell | Tauri 2 | Native file dialogs and drag and drop with real paths, installers, signing, notarization and auto-update built in. |
 | Frontend | Vue 3 + Vite + TypeScript, Pinia | Matches the team's other projects. |
 | Look | Same as Datashare: bootstrap-vue-next + ICIJ Murmur | Familiar to ICIJ users. |
-| Backend | FastAPI, frozen with PyInstaller (one-folder mode) as a Tauri sidecar | The pipeline is Python. One-folder mode avoids Windows Defender false positives and unpacking on every launch. |
+| Backend | FastAPI, frozen with PyInstaller (one-folder mode) as a Tauri sidecar | The pipeline is Python. One-folder mode avoids Windows Defender false positives and unpacking on every launch. On Windows the sidecar is python.org's signed embeddable Python instead (2026-12-08): Defender's attack surface reduction rules blocked the PyInstaller program on managed computers. |
 | Pipeline integration | Refactored package, launched as a subprocess per run | CLI and app runs are identical; cancel is a kill; a crash in a run never takes the app down. |
 | Prompt editing | Guarded "Advanced" panel | Guided questions, grouped by the step that uses them (finding the pages only shown when triage runs), write both prompts. Below them, each prompt can be read and edited as raw text; once edited by hand it no longer follows the answers until rebuilt from them. The output format is never in that text (a marker line shows where it goes), so parsing cannot break. Reset to default, saved presets. |
 | PDF handling | pypdfium2 instead of Poppler | Poppler has no reliable Windows builds to bundle and is GPL; pypdfium2 is permissively licensed with wheels for every platform. |
