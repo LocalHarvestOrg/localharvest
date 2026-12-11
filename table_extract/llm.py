@@ -53,16 +53,32 @@ class ChatClient:
             self.session.headers["Authorization"] = f"Bearer {api_key}"
 
     def check(self, timeout: float = 3.0) -> None:
-        """Fail fast if the endpoint is unavailable."""
+        """Fail fast if the endpoint is unavailable. With no model name, use the one it serves."""
         models_url = f"{self.base_url}/v1/models"
         try:
             response = self.session.get(models_url, timeout=timeout)
-            response.raise_for_status()
         except requests.RequestException as e:
             raise RuntimeError(
                 f"The model server is not reachable at {models_url}. Start it first "
-                "(see the README: 'The vLLM server' or 'Running locally with llama.cpp')."
+                "(see docs/model-servers.md)."
             ) from e
+        if response.status_code in (401, 403):
+            if self.session.headers.get("Authorization"):
+                raise RuntimeError(f"The model server at {self.base_url} refused the API key.")
+            raise RuntimeError(f"The model server at {self.base_url} asks for an API key: add it in Settings "
+                               "(or set TABLE_EXTRACT_API_KEY on the command line).")
+        if not response.ok:
+            raise RuntimeError(f"The model server answered {response.status_code} at {models_url}.")
+        if not self.model:
+            try:
+                ids = [m.get("id") for m in response.json().get("data") or [] if isinstance(m, dict)]
+            except (ValueError, AttributeError):
+                ids = []
+            ids = [i for i in ids if isinstance(i, str) and i]
+            if len(ids) > 1:
+                raise RuntimeError(f"The model server serves several models ({', '.join(ids)}): "
+                                   "set the model name to one of them.")
+            self.model = ids[0] if ids else ""
 
     def server_info(self) -> Dict[str, Any]:
         """What the server says about itself: context per slot, slots, model, build.

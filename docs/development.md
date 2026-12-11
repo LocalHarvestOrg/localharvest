@@ -55,7 +55,7 @@ The app starts the sidecar itself (`.venv_extract/bin/python -m table_extract se
 .venv_extract/bin/python app/dev/fake_model_server.py --port 8000 --delay 3
 ```
 
-In Settings, open "Use my own model server", choose "Use a model server I started myself" and enter `http://127.0.0.1:8000/v1/chat/completions`.
+In Settings, open "Use my own model server", choose "Use a model server I started myself" and enter `http://127.0.0.1:8000/v1/chat/completions`. The app checks the server as soon as the address is typed and fills in the model name. The fake server lists no models, so the app asks for a name; any name works.
 
 ## Tests
 
@@ -121,11 +121,14 @@ Errors are JSON: `{"error": "<code>", "message": "<text>"}`.
 | `GET /models/search`, `GET /models/hub` | Hugging Face vision GGUF models and their quantizations with memory verdicts (no screen yet) |
 | `POST /downloads`, `GET /downloads`, `POST /downloads/{id}/cancel` | Download a model and its projector (disk space checked, resumable, SHA-256 checked) |
 | `GET /servers`, `POST /servers/start`, `POST /servers/stop` | The supervised llama-server: state, address, logs, and the run settings that point at it |
+| `GET /own-server`, `PUT /own-server/key` | Whether an API key is kept for a server the user started; keep or forget it. The key is never sent back |
+| `POST /own-server/check` | `{"url", "model"?}`. Lists the server's models (`/v1/models`), picks the only one, and sends a one-token request with a small image to test the model name and that it reads images. Addresses on this computer only |
 
 ### Security
 
 - **Other websites cannot use it.** It answers only requests with `Host` `127.0.0.1` or `localhost` on its port (against DNS rebinding) and the token, and sends no CORS headers. So the app calls it from the Tauri side (`tauri-plugin-http`, scoped to `http://127.0.0.1:*`), not with the webview's `fetch`.
 - **Network only for downloads.** Only the Hub search and listing, model downloads and the llama.cpp install reach the network, with plain HTTP requests, never while offline. A Hugging Face token (gated models only) comes from `HF_TOKEN` or `hf auth login`, goes only to `huggingface.co` and is never stored. Runs get `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1` and `OTEL_SDK_DISABLED=true`. No Swagger pages, since they load scripts from a CDN.
 - **Model servers are locked.** Each llama-server runs with `--offline`, `--host 127.0.0.1` and a random API key passed in `LLAMA_API_KEY` (not on the command line, which other users can see). It prefers port 8000, so a run's settings stay the same between launches.
+- **A user's own server keeps its key out of the results.** The key typed in Settings is kept in `<data>/own_server.json` (readable by the user only), never sent back to the app, and given to a run through `TABLE_EXTRACT_API_KEY` only when the run uses that server; runs on the app's llama-server get that server's key instead.
 - **Nothing outlives the sidecar.** Runs are in their own process group and stop when the sidecar exits, or when their stdin closes if it was killed (`table_extract/lifeline.py`). llama-server process ids are kept in `servers.json`, so the next launch stops any left behind.
 - **The app window.** Its Content Security Policy allows no other origin. Fonts and icons are bundled; no telemetry in the app or its npm and Cargo dependencies. Settings are kept in the app's local storage; documents are read where they are, never copied.

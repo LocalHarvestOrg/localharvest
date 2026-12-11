@@ -9,7 +9,7 @@ same code. The child:
 - holds the read end of a pipe on stdin and stops when it closes, so it also
   stops when the sidecar is killed outright (see lifeline.py);
 - reports progress in events.jsonl, which the sidecar tails;
-- gets the supervised llama-servers' API key in its environment (extra_env).
+- gets the API key of the server it uses in its environment (extra_env).
 
 Cancel sends SIGTERM to the group on macOS and Linux and closes the child's
 stdin on Windows; either way the runner records "cancelled" and stops. If it
@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
+from ..config import RunConfig
 from ..runner import fingerprint
 from .checks import Check
 from .security import TOKEN_ENV
@@ -201,7 +202,7 @@ def _signal_group(process: Any, signum: int) -> None:
 class RunManager:
     def __init__(self, runner_command: RunnerCommand = default_runner_command,
                  popen: Callable[..., Any] = subprocess.Popen, cancel_grace: float = 10.0,
-                 extra_env: Callable[[], Dict[str, str]] = dict):
+                 extra_env: Callable[[RunConfig], Dict[str, str]] = lambda config: {}):
         self.runner_command = runner_command
         self.popen = popen
         self.cancel_grace = cancel_grace
@@ -263,7 +264,7 @@ class RunManager:
                 self.runner_command(run_json, overwrite and state == "conflict"),
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                 cwd=None if getattr(sys, "frozen", False) else str(PACKAGE_PARENT),
-                env=child_env(self.extra_env()), text=True, encoding="utf-8", errors="replace",
+                env=child_env(self.extra_env(config)), text=True, encoding="utf-8", errors="replace",
                 **options,
             )
             run = Run(output_dir=out, process=process, events=EventReader(events_path, offset),

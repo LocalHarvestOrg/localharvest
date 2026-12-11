@@ -12,7 +12,7 @@ import { computed, ref } from 'vue'
 
 import CapabilityWarning from '@/components/CapabilityWarning.vue'
 import JobProgress from '@/components/JobProgress.vue'
-import TextField from '@/components/TextField.vue'
+import OwnServerSetup from '@/components/OwnServerSetup.vue'
 import { formatBytes } from '@/stores/hardware'
 import { isActive, useModelsStore, VERDICT_TEXT } from '@/stores/models'
 
@@ -294,22 +294,10 @@ function formatMemory(bytes: number): string {
           </button>
         </div>
         <p class="text-secondary small mb-3">
-          A llama.cpp or vLLM server already running on this computer. Only addresses on this computer are
-          accepted, so page images never leave it.
+          A llama.cpp, vLLM, LM Studio or Ollama server already running on this computer, with a model that reads
+          images. Only addresses on this computer are accepted, so page images never leave it.
         </p>
-        <text-field
-          path="server.url"
-          errors-from="server"
-          label="Server address"
-          placeholder="http://localhost:8000/v1/chat/completions"
-          monospace
-        />
-        <text-field
-          path="server.model"
-          label="Model name"
-          help="The name the server knows the model by."
-          monospace
-        />
+        <own-server-setup />
       </div>
     </section>
   </div>

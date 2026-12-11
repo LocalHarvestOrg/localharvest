@@ -19,7 +19,7 @@ python -m table_extract defaults > run.json   # every setting at its default
 python -m table_extract run run.json
 ```
 
-Edit `inputs` (PDFs or folders), `output_dir` and `server.model` in `run.json` first. `server.model` must be the name the server knows the model by (llama-server's `--alias`). The shortcuts `qwen`, `qwen4` and `qianfan` stand for `models/qwen3-vl-8b`, `models/qwen3-vl-4b` and `models/qianfan-ocr`, the paths used when serving with vLLM.
+Edit `inputs` (PDFs or folders), `output_dir` and `server.model` in `run.json` first. `server.model` must be the name the server knows the model by (llama-server's `--alias`); left empty (`""`), the run uses the only model the server lists. The shortcuts `qwen`, `qwen4` and `qianfan` stand for `models/qwen3-vl-8b`, `models/qwen3-vl-4b` and `models/qianfan-ocr`, the paths used when serving with vLLM.
 
 - **Resume**: run the same config again, or point at the `run.json` in the output folder: `python -m table_extract run path/to/results/run.json`. Pages already done are skipped.
 - **Different settings, same folder**: refused, unless you pass `--overwrite`, which deletes the old results first.

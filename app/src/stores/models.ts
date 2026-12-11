@@ -20,6 +20,8 @@ import { useSidecarStore } from './sidecar'
 export const POLL_MS = 1000
 const MODE_KEY = 'table-extract.model-mode'
 const CHOICE_KEY = 'table-extract.model-choice'
+/** The address and model of the user's own server, kept while the app runs its model instead. */
+const OWN_KEY = 'table-extract.own-server'
 
 /** "app": the app downloads and starts the model. "own": a server the user started, at an address they type. */
 export type ModelMode = 'app' | 'own'
@@ -234,10 +236,39 @@ export const useModelsStore = defineStore('models', () => {
   }
 
   function setMode(value: ModelMode): void {
+    if (value === mode.value) return
+    if (config.config && value === 'own') {
+      // The user's own address and model, not the app's server or the defaults: a check fills the model in
+      const saved = readStorage<{ url: string; model: string }>(OWN_KEY)
+      config.set('server.url', saved?.url ?? '')
+      config.set('server.model', saved?.model ?? '')
+    }
     mode.value = value
     writeStorage(MODE_KEY, value === 'own' ? 'own' : null)
     applyServerConfig()
   }
+
+  // Remembered across restarts, and while the app runs its own model, for when the user switches back.
+  // The settings start from the defaults (or the last run) at launch: the first time they are there
+  // in "own" mode, the remembered address and model come back instead of being overwritten.
+  let ownRestored = false
+  watch(
+    () => [mode.value, config.config?.server.url, config.config?.server.model] as const,
+    ([current, url, model]) => {
+      if (current !== 'own' || url === undefined) return
+      if (!ownRestored) {
+        ownRestored = true
+        const saved = readStorage<{ url: string; model: string }>(OWN_KEY)
+        if (saved && (saved.url !== url || saved.model !== model)) {
+          config.set('server.url', saved.url)
+          config.set('server.model', saved.model)
+          return
+        }
+      }
+      writeStorage(OWN_KEY, { url, model: model ?? '' })
+    },
+    { immediate: true },
+  )
 
   async function startServers(): Promise<void> {
     const model = chosen.value

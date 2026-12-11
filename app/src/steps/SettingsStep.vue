@@ -228,7 +228,7 @@ const unplaced = computed(() => config.errors.filter((e) => !placed.value.some((
       v-if="models.mode === 'app'"
       v-model:open="open.own"
       title="Use my own model server"
-      description="For people who already run llama.cpp or vLLM on this computer."
+      description="For people who already run llama.cpp, vLLM, LM Studio or Ollama on this computer."
     >
       <p class="small text-secondary mb-3">
         The app then neither downloads nor starts a model: it sends the pages to the server at the address you

@@ -14,6 +14,8 @@ import type {
   InstalledModels,
   Job,
   JsonSchema,
+  OwnServerCheck,
+  OwnServerStatus,
   Recommendation,
   RunConfig,
   RunStatus,
@@ -186,6 +188,20 @@ export class SidecarClient {
 
   stopServers(): Promise<ServersStatus> {
     return this.post('/servers/stop')
+  }
+
+  ownServer(): Promise<OwnServerStatus> {
+    return this.json('/own-server')
+  }
+
+  /** Keeps the API key of the user's own server in the sidecar, or forgets it (null). */
+  setOwnServerKey(apiKey: string | null): Promise<OwnServerStatus> {
+    return this.post('/own-server/key', { api_key: apiKey }, undefined, 'PUT')
+  }
+
+  /** Asks the user's server for its models, and tests the model with an image. */
+  checkOwnServer(url: string, model: string | null, signal?: AbortSignal): Promise<OwnServerCheck> {
+    return this.post('/own-server/check', { url, model }, signal)
   }
 
   /**

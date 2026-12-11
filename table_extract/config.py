@@ -81,6 +81,8 @@ def resolve_workers(workers: Optional[int], slots: Optional[int]) -> int:
 
 def _check_local(url: str, allow_remote: bool) -> str:
     parsed = urlparse(url)
+    if not url.strip():
+        raise ValueError("Enter the address of the model server, e.g. http://localhost:8080/v1/chat/completions.")
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"not an http(s) URL: {url}")
     if not allow_remote and parsed.hostname not in LOCAL_HOSTS:

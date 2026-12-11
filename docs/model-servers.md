@@ -2,6 +2,8 @@
 
 The app installs and starts llama.cpp on its own. You only need this page for the [command line](command-line.md), or to point the app at a server you started ("Use my own model server" in Settings, addresses on this computer only).
 
+In the app, type the server's address; the app then asks the server which models it serves (and asks you to pick one if there are several), and sends one request with a small image to check that the model reads images. If you started the server with an API key, enter it there too: the app keeps it on this computer and never writes it into the results folder.
+
 Both servers expose the same OpenAI-compatible endpoint, by default `http://localhost:8000/v1/chat/completions`.
 
 ## llama.cpp (laptop or workstation)
@@ -34,7 +36,7 @@ llama-server -m models/qwen3.5-9b/Qwen3.5-9B-Q8_0.gguf --mmproj models/qwen3.5-9
 - `--offline --host 127.0.0.1`: no network access, reachable from this computer only. The server has no API key, so never bind it to another address.
 - `-c 16384`: input plus output. A 200 DPI page and the prompt take about 5,800 tokens, leaving about 10,500 for the answer, less than the third attempt's 12,288 budget; the run warns when this happens. Raise `-c` or lower the budgets to avoid it.
 - `-np 1`: one request at a time. More slots divide the context, so raise `-c` in proportion.
-- `--alias`: the name to put in `server.model` in `run.json`.
+- `--alias`: the name to put in `server.model` in `run.json`. Leave `server.model` empty and the run uses the only model the server lists.
 - `--reasoning off`: thinking mode would eat the output budget and distort the tokens-per-entity check.
 
 The server is ready when `curl http://localhost:8000/health` returns `{"status":"ok"}`, after about 15 seconds.
