@@ -5,7 +5,7 @@ import { SidecarClient } from '@/api/client'
 import type { Job, ModelOption, ModelServer, Recommendation, ServerRole, Verdict } from '@/api/types'
 import { useConfigStore } from '@/stores/config'
 import { POLL_MS, useModelsStore } from '@/stores/models'
-import { useOwnServerStore } from '@/stores/ownServer'
+import { remoteHostOf, useOwnServerStore } from '@/stores/ownServer'
 import { useSidecarStore } from '@/stores/sidecar'
 
 import schema from './fixtures/schema.json'
@@ -64,7 +64,7 @@ function fakeSidecar() {
     /** The user's own server: the models it lists and the key it needs. */
     ownModels: ['served-model'] as string[],
     ownNeedsKey: null as string | null,
-    ownChecks: [] as { url: string; model: string | null }[],
+    ownChecks: [] as { url: string; model: string | null; allow_remote: boolean }[],
   }
 
   function recommendation(): Recommendation {
@@ -447,7 +447,7 @@ describe('models store', () => {
     const own = useOwnServerStore()
     config.set('server.url', 'http://localhost:8080/v1/chat/completions')
     await own.check()
-    expect(state.ownChecks).toEqual([{ url: 'http://localhost:8080/v1/chat/completions', model: null }])
+    expect(state.ownChecks).toEqual([{ url: 'http://localhost:8080/v1/chat/completions', model: null, allow_remote: false }])
     expect(own.result?.ok).toBe(true)
     expect(config.get('server.model')).toBe('served-model')
     expect(own.current).toBe(true)
@@ -464,6 +464,52 @@ describe('models store', () => {
 
     config.set('server.url', 'http://localhost:9/v1/chat/completions')
     expect(own.current).toBe(false)
+  })
+
+  it('knows which addresses are on another computer', () => {
+    expect(remoteHostOf('http://localhost:8080/v1/chat/completions')).toBeNull()
+    expect(remoteHostOf('http://127.0.0.1:8080/v1/chat/completions')).toBeNull()
+    expect(remoteHostOf('http://[::1]:8080/v1/chat/completions')).toBeNull()
+    expect(remoteHostOf('http://192.0.2.5:4000/v1/chat/completions')).toBe('192.0.2.5')
+    expect(remoteHostOf('https://gpu.example.org/v1/chat/completions')).toBe('gpu.example.org')
+    expect(remoteHostOf('gpu:4000')).toBeNull()
+    expect(remoteHostOf('')).toBeNull()
+  })
+
+  it('checks and uses a server on another computer only once the user agrees', async () => {
+    const { models, config, state } = await setup((s) => {
+      s.runtime = 'installed'
+      s.installed = new Set([QWEN_ID])
+      s.vision = server('vision', QWEN_ID, 'ready', 8002)
+    })
+    models.setMode('own')
+    const own = useOwnServerStore()
+    const url = 'http://192.0.2.5:4000/v1/chat/completions'
+    config.set('server.url', url)
+    expect(own.remoteHost).toBe('192.0.2.5')
+    expect(own.needsConsent).toBe(true)
+    await own.check()
+    expect(state.ownChecks).toEqual([])
+    expect(own.result).toBeNull()
+    expect(models.pagesSentTo).toBeNull()
+
+    await own.setAllowRemote(true)
+    expect(config.get('server.allow_remote')).toBe(true)
+    expect(state.ownChecks).toEqual([{ url, model: null, allow_remote: true }])
+    expect(own.result?.ok).toBe(true)
+    expect(models.pagesSentTo).toBe('192.0.2.5')
+
+    // The app's own model never gets it; the user's server gets it back
+    await vi.runOnlyPendingTimersAsync()
+    models.setMode('app')
+    expect(config.get('server.allow_remote')).toBe(false)
+    expect(models.pagesSentTo).toBeNull()
+    models.setMode('own')
+    expect([config.get('server.url'), config.get('server.allow_remote')]).toEqual([url, true])
+
+    await own.setAllowRemote(false)
+    expect(own.result).toBeNull()
+    expect(models.pagesSentTo).toBeNull()
   })
 
   it('saves the own server’s key, then checks again with it', async () => {

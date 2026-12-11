@@ -1,8 +1,10 @@
 # Running a model server yourself
 
-The app installs and starts llama.cpp on its own. You only need this page for the [command line](command-line.md), or to point the app at a server you started ("Use my own model server" in Settings, addresses on this computer only).
+The app installs and starts llama.cpp on its own. You only need this page for the [command line](command-line.md), or to point the app at a server you started ("Use my own model server" in Settings).
 
 In the app, type the server's address; the app then asks the server which models it serves (and asks you to pick one if there are several), and sends one request with a small image to check that the model reads images. If you started the server with an API key, enter it there too: the app keeps it on this computer and never writes it into the results folder.
+
+A server on another computer (a GPU machine on your VPN, say, often behind a LiteLLM proxy on port 4000) works too, once you tick "Send the pages to …" under the address: the app neither checks nor uses it before. Every page then goes to that computer as an image, so use it only for documents you may share with it. With an `http://` address, only your network (VPN) protects the pages and the key. With `https://`, the server's certificate must come from a public authority (Let's Encrypt, say): the app does not trust self-signed certificates, or certificates from a company's own authority, even when the computer's system does.
 
 Both servers expose the same OpenAI-compatible endpoint, by default `http://localhost:8000/v1/chat/completions`.
 
@@ -66,4 +68,4 @@ For Qianfan OCR (`baidu/Qianfan-OCR` into `./models/qianfan-ocr`), add `--trust-
 - `--enforce-eager`: less GPU memory and faster start, slightly slower runs. Drop it if you have headroom.
 - `HF_HUB_OFFLINE=1`: load the local copy and make no Hub calls.
 
-Keep the server on the same machine as the documents. A server elsewhere means every page image crosses the network, which is why the pipeline refuses non-local addresses unless `server.allow_remote` is set.
+Keep the server on the same machine as the documents when you can. A server elsewhere means every page image crosses the network, which is why the pipeline refuses non-local addresses unless `server.allow_remote` is set (in the app: the "Send the pages to …" box).

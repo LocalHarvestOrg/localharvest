@@ -200,8 +200,8 @@ export class SidecarClient {
   }
 
   /** Asks the user's server for its models, and tests the model with an image. */
-  checkOwnServer(url: string, model: string | null, signal?: AbortSignal): Promise<OwnServerCheck> {
-    return this.post('/own-server/check', { url, model }, signal)
+  checkOwnServer(url: string, model: string | null, allowRemote: boolean, signal?: AbortSignal): Promise<OwnServerCheck> {
+    return this.post('/own-server/check', { url, model, allow_remote: allowRemote }, signal)
   }
 
   /**

@@ -91,6 +91,8 @@ const WORDING: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Field required$/, () => 'This is required.'],
   [/^max_tokens_schedule needs at least one positive budget$/, () => 'Give at least one limit, each above 0.'],
   [/^Input not found: (.*)$/s, (m) => `This file or folder cannot be found: ${m[1]}`],
+  // table_extract/config.py, _check_local: an address elsewhere without server.allow_remote
+  [/is not on this machine\. Page images would leave it/, () => 'This server is on another computer: agree below to send it the pages.'],
   // The guided questions (table_extract/prompts.py, Guide). "Value error, " is pydantic's own prefix
   [/^(?:Value error, )?this answer cannot be empty$/, () => 'Fill this in: it cannot be empty.'],
   [/^(?:Value error, )?add at least one relationship$/, () => 'Add at least one relationship.'],

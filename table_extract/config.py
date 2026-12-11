@@ -98,7 +98,8 @@ class ServerConfig(BaseModel):
 
     url: str = "http://localhost:8000/v1/chat/completions"
     model: str = "qwen"
-    # Only for a server you control on another machine, e.g. through an SSH tunnel
+    # A server on another computer (e.g. on a private network or VPN): every page
+    # image is sent to it. The app sets it only once the user agrees to that.
     allow_remote: bool = False
 
     @model_validator(mode="after")

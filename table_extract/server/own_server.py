@@ -9,6 +9,9 @@ The API key, if the server needs one, is kept by the sidecar in
 <data>/own_server.json, readable by this user only, and never returned to the
 app. Runs that use that server get it through TABLE_EXTRACT_API_KEY, never in
 run.json; runs that use the app's own llama-server get that server's key.
+
+A server on another computer (a GPU machine on a VPN, say) is checked only once
+the user agreed to send it the pages (allow_remote), as runs only use it then.
 """
 
 import base64
@@ -16,12 +19,13 @@ import io
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 import requests
 from PIL import Image
 
-from ..config import _check_local
-from ..llm import ChatClient, page_content
+from ..config import LOCAL_HOSTS, _check_local
+from ..llm import ChatClient, is_loopback, page_content
 from .storage import read_json, write_json
 
 FILE = "own_server.json"
@@ -30,6 +34,12 @@ LIST_TIMEOUT = 5.0  # seconds for /v1/models
 ANSWER_TIMEOUT = 180.0
 # Words in a server's refusal of an image: llama.cpp without --mmproj, vLLM with a text-only model
 IMAGE_WORDS = ("image", "multimodal", "vision", "mmproj", "modalit")
+REMOTE_REFUSED = ("This server is on another computer. Confirm that the pages may be sent to it, "
+                  "or use a server on this computer.")
+# requests trusts the public certificate authorities it ships with (certifi), not the system's
+UNTRUSTED_CERTIFICATE = ("The server's https certificate is not trusted: it is self-signed or from a private "
+                         "authority. Use its http:// address over your private network (VPN), or give the server "
+                         "a certificate from a public authority.")
 
 
 def _tiny_png() -> str:
@@ -76,21 +86,26 @@ class OwnServer:
         return {"api_key_set": self.api_key() is not None}
 
 
-def check(url: str, model: Optional[str], api_key: Optional[str], app_server: bool = False) -> Dict[str, Any]:
+def check(url: str, model: Optional[str], api_key: Optional[str], app_server: bool = False,
+          allow_remote: bool = False) -> Dict[str, Any]:
     """What the server at url serves, and whether a run can use it.
 
     "ok" is true when it answered a request with an image. "listed" is true once
     it answered GET /v1/models, which may list no model. "model" is the model
     to use: the one asked for if the server lists it, else the only one it lists.
     "vision" is None when that could not be tested. app_server: url is the
-    llama-server the app started itself, which is not the user's.
+    llama-server the app started itself, which is not the user's. allow_remote:
+    the user agreed to send pages to a server on another computer.
     """
     result: Dict[str, Any] = {"ok": False, "error": None, "url": url, "listed": False, "models": [], "model": model or None,
                               "vision": None, "n_ctx": None, "slots": None, "build": None}
     try:
-        _check_local(url, allow_remote=False)
+        _check_local(url, allow_remote=True)
     except ValueError as e:
         result["error"] = str(e)
+        return result
+    if not allow_remote and urlparse(url).hostname not in LOCAL_HOSTS:
+        result["error"] = REMOTE_REFUSED
         return result
     if app_server:
         result["error"] = ("This is the address of the model the app runs itself. Enter the address "
@@ -103,9 +118,14 @@ def check(url: str, model: Optional[str], api_key: Optional[str], app_server: bo
     client = ChatClient(url, model or "", api_key)
     try:
         response = client.session.get(f"{client.base_url}/v1/models", timeout=LIST_TIMEOUT)
+    except requests.exceptions.SSLError:
+        result["error"] = UNTRUSTED_CERTIFICATE
+        return result
     except requests.RequestException:
-        result["error"] = (f"Nothing answers at {client.base_url}. Start the server, "
-                           "or check the address and the port.")
+        result["error"] = (f"Nothing answers at {client.base_url}. Start the server, or check the address and the port."
+                           if is_loopback(url) else
+                           f"Nothing answers at {client.base_url}. Check the address and the port, and that this "
+                           "computer is connected to the network the server is on (VPN).")
         return result
     if response.status_code in (401, 403):
         result["error"] = ("The server refused the API key." if api_key

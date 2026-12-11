@@ -4,6 +4,7 @@ import IPhArrowClockwise from '~icons/ph/arrow-clockwise'
 import IPhCheck from '~icons/ph/check-bold'
 import IPhCircleNotch from '~icons/ph/circle-notch'
 import IPhCloudArrowDown from '~icons/ph/cloud-arrow-down'
+import IPhHardDrives from '~icons/ph/hard-drives'
 import IPhShieldCheck from '~icons/ph/shield-check'
 import IPhWarning from '~icons/ph/warning-fill'
 import IPhWifiSlash from '~icons/ph/wifi-slash'
@@ -92,6 +93,13 @@ const marks = computed<Record<StepName, StepMark>>(() => {
 })
 
 /** The app's model server, on or off; not shown for the user's own server, which the app does not watch. */
+/** The footer's promise: documents stay here, unless runs use the user's server on another computer. */
+const wherePagesGo = computed(() =>
+  models.pagesSentTo
+    ? `Pages are sent to the model server at ${models.pagesSentTo}.`
+    : 'Your documents stay on this computer.',
+)
+
 const modelLight = computed(() => {
   const state = models.serversState
   const name = models.options.find((o) => o.model_id === models.vision?.model_id)?.label
@@ -162,11 +170,15 @@ const modelLight = computed(() => {
         <div class="app-sidebar__footer">
           <div v-if="models.online" class="d-flex gap-2 small">
             <app-icon :name="IPhCloudArrowDown" class="text-action flex-shrink-0 mt-1" />
-            <span>Downloading from the internet. Your documents stay on this computer.</span>
+            <span>Downloading from the internet. {{ wherePagesGo }}</span>
           </div>
           <div v-else-if="models.offline" class="d-flex gap-2 small">
             <app-icon :name="IPhWifiSlash" class="text-success flex-shrink-0 mt-1" />
-            <span>Offline. Your documents stay on this computer.</span>
+            <span>Offline. {{ wherePagesGo }}</span>
+          </div>
+          <div v-else-if="models.pagesSentTo" class="d-flex gap-2 small">
+            <app-icon :name="IPhHardDrives" class="text-warning flex-shrink-0 mt-1" />
+            <span>{{ wherePagesGo }}</span>
           </div>
           <div v-else class="d-flex gap-2 small">
             <app-icon :name="IPhShieldCheck" class="text-success flex-shrink-0 mt-1" />
@@ -175,7 +187,7 @@ const modelLight = computed(() => {
           <div
             v-if="models.settings"
             class="form-check form-switch small mt-2 mb-0"
-            title="When on, the app never connects to the internet, and downloads are turned off. Documents are never sent either way."
+            title="When on, the app never connects to the internet, and downloads are turned off. Documents are never sent to the internet either way."
           >
             <input
               :id="offlineId"

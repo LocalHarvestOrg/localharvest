@@ -16,6 +16,9 @@ import warnings
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from unittest import mock
+
+import requests
 
 warnings.filterwarnings("ignore", message=r"Using `httpx` with `starlette\.testclient`")
 
@@ -159,8 +162,41 @@ class CheckTest(unittest.TestCase):
         server.shutdown()
         server.server_close()
         self.assertIn("Nothing answers", check(url, None, None)["error"])
-        self.assertIn("not on this machine", check("http://192.0.2.1:8000/v1/chat/completions", None, None)["error"])
         self.assertIn("/v1/chat/completions", check("http://localhost:8000", None, None)["error"])
+
+    def test_a_server_on_another_computer_needs_agreement(self):
+        # Nothing is sent to it, not even the request for its models, until the user agrees
+        with mock.patch("requests.Session.get") as get:
+            result = check("http://192.0.2.1:4000/v1/chat/completions", None, "key")
+        get.assert_not_called()
+        self.assertFalse(result["ok"])
+        self.assertIn("another computer", result["error"])
+        self.assertIn("not an http(s) URL", check("ftp://192.0.2.1/v1/chat/completions", None, None, allow_remote=True)["error"])
+
+    def test_a_server_on_another_computer_once_agreed(self):
+        # The fake server is on this computer: pretend it is not
+        server = self.serve(["qwen3-vl-8b"], key="k")
+        with mock.patch("table_extract.server.own_server.LOCAL_HOSTS", set()):
+            self.assertIn("another computer", check(server.url, None, "k")["error"])
+            result = check(server.url, None, "k", allow_remote=True)
+        self.assertTrue(result["ok"], result["error"])
+        self.assertEqual(result["model"], "qwen3-vl-8b")
+
+    def test_another_computer_that_does_not_answer_points_at_the_network(self):
+        server = self.serve([])
+        url = server.url
+        server.shutdown()
+        server.server_close()
+        with mock.patch("table_extract.server.own_server.LOCAL_HOSTS", set()), \
+                mock.patch("table_extract.server.own_server.is_loopback", return_value=False):
+            self.assertIn("VPN", check(url, None, None, allow_remote=True)["error"])
+
+    def test_an_untrusted_certificate_is_named(self):
+        with mock.patch("requests.Session.get", side_effect=requests.exceptions.SSLError("self-signed")):
+            result = check("https://gpu.internal:4000/v1/chat/completions", None, None, allow_remote=True)
+            self.assertIn("certificate is not trusted", result["error"])
+            with self.assertRaisesRegex(RuntimeError, "certificate"):
+                ChatClient("https://gpu.internal:4000/v1/chat/completions", "m").check()
 
 
 class RunClientTest(unittest.TestCase):
@@ -223,6 +259,14 @@ class EndpointsTest(unittest.TestCase):
         result = self.client.post("/own-server/check", json={"url": server.url, "model": ""}).json()
         self.assertTrue(result["ok"], result["error"])
         self.assertEqual(result["model"], "m")
+
+    def test_check_reaches_another_computer_only_when_agreed(self):
+        url = "http://192.0.2.1:4000/v1/chat/completions"
+        with mock.patch("table_extract.server.app.check_own_server", wraps=lambda *a, **k: {"ok": False, **k}) as checked:
+            self.client.post("/own-server/check", json={"url": url})
+            self.assertFalse(checked.call_args.kwargs["allow_remote"])
+            self.client.post("/own-server/check", json={"url": url, "allow_remote": True})
+            self.assertTrue(checked.call_args.kwargs["allow_remote"])
 
     def test_runs_on_the_users_server_get_its_key(self):
         from table_extract.config import RunConfig

@@ -3,6 +3,7 @@ import { AppIcon, ButtonIcon } from '@icij/murmur'
 import IPhCheckCircle from '~icons/ph/check-circle-fill'
 import IPhKey from '~icons/ph/key'
 import IPhPlugsConnected from '~icons/ph/plugs-connected'
+import IPhWarning from '~icons/ph/warning'
 import { computed, onMounted, ref, useId, watch } from 'vue'
 
 import TextField from '@/components/TextField.vue'
@@ -10,10 +11,14 @@ import { useOwnServerStore } from '@/stores/ownServer'
 
 // "Your own model server": the address of a server the user started, its API key if it
 // has one, and a check that finds the model it serves and tests that it reads images.
+// A server on another computer needs the user's agreement to send it the pages first.
 
 const own = useOwnServerStore()
 const keyId = useId()
 const modelId = useId()
+const remoteId = useId()
+/** Plain http to another computer: nothing but the network itself protects the pages and the key. */
+const unencrypted = computed(() => !!own.remoteHost && own.url.toLowerCase().startsWith('http://'))
 
 const editingKey = ref(false)
 const keyText = ref('')
@@ -75,9 +80,35 @@ onMounted(async () => {
       errors-from="server"
       label="Server address"
       placeholder="http://localhost:8080/v1/chat/completions"
-      help="llama.cpp listens on port 8080 by default, vLLM on 8000, LM Studio on 1234, Ollama on 11434."
+      help="llama.cpp listens on port 8080 by default, vLLM on 8000, LM Studio on 1234, Ollama on 11434, a LiteLLM proxy on 4000. For a server on another computer, use its address on your network."
       monospace
     />
+
+    <div v-if="own.remoteHost" class="own-server-setup__remote border rounded p-3 mb-3">
+      <div class="d-flex gap-2 small mb-2">
+        <app-icon :name="IPhWarning" class="text-warning flex-shrink-0 mt-1" />
+        <span>
+          This server is on another computer. Every page of your documents is sent to it as an image, and whoever
+          runs it can keep them. Only use it for documents you may share with that computer.
+          <template v-if="unencrypted">
+            The address starts with http://, so the pages and the API key are not encrypted by the app: use it only
+            through a private network or VPN.
+          </template>
+        </span>
+      </div>
+      <div class="form-check mb-0">
+        <input
+          :id="remoteId"
+          type="checkbox"
+          class="form-check-input"
+          :checked="own.allowRemote"
+          @change="own.setAllowRemote(($event.target as HTMLInputElement).checked)"
+        />
+        <label :for="remoteId" class="form-check-label fw-medium">
+          Send the pages to <span class="font-monospace">{{ own.remoteHost }}</span>
+        </label>
+      </div>
+    </div>
 
     <div class="mb-3">
       <label :for="keyId" class="form-label fw-medium">API key <span class="text-secondary fw-normal">(optional)</span></label>
@@ -133,7 +164,7 @@ onMounted(async () => {
         :icon-left="IPhPlugsConnected"
         label="Check the server"
         :loading="own.checking"
-        :disabled="!own.url"
+        :disabled="!own.url || own.needsConsent"
         @click="own.check()"
       />
       <span v-if="own.checking" class="small text-secondary">Asking the server for its models, then for one word about a test image…</span>

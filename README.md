@@ -8,7 +8,7 @@ A desktop app for macOS, Windows and Linux, made by OsloMet, ICIJ and NRK.
 
 ## Documents stay on your computer
 
-- The model runs locally (llama.cpp). The app only sends pages to a model server on this computer. The command line refuses any other address unless you explicitly set `server.allow_remote`, which you should leave off for sensitive documents.
+- The model runs locally (llama.cpp). By default the app only sends pages to a model server on this computer. It sends them to a server on another computer (for example a GPU machine on your VPN) only if you choose one under "Use my own model server" and tick the box agreeing to send it the pages. The app then says so in its sidebar. The command line refuses such an address unless you set `server.allow_remote`. Leave both off for sensitive documents.
 - The internet is used only to download llama.cpp and the model, once. After that, the **Offline** switch in the app blocks all network access.
 - No telemetry, no analytics, nothing loaded from the web.
 

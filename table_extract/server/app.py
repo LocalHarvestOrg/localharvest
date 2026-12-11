@@ -29,11 +29,12 @@
 
     GET  /own-server        {"api_key_set": bool} for a server the user started (the key itself is never sent back)
     PUT  /own-server/key    body: {"api_key": text or null}. Keeps or forgets that server's API key
-    POST /own-server/check  body: {"url", "model"?}. Whether it answers, its models, whether it reads images
+    POST /own-server/check  body: {"url", "model"?, "allow_remote"?}. Whether it answers, its models, whether it reads images
 
 Only /runtime/install, /models/search, /models/hub and /downloads reach the
 network (huggingface.co and github.com), and they refuse while "offline" is on.
-/own-server/check only reaches addresses on this computer.
+/own-server/check only reaches addresses on this computer, unless the user
+agreed to send pages to a server on another computer ("allow_remote").
 
 Errors are JSON: {"error": code, "message": text}, plus "errors" (a list of
 {field, loc, message, type}) for invalid settings.
@@ -153,6 +154,7 @@ class OwnServerKey(BaseModel):
 class OwnServerCheck(BaseModel):
     url: str = Field(..., max_length=2048)
     model: Optional[str] = Field(None, max_length=512)
+    allow_remote: bool = False
 
 
 def default_config() -> Dict[str, Any]:
@@ -500,6 +502,6 @@ def create_app(settings: Settings, manager: Optional[RunManager] = None,
     def own_server_check(request: OwnServerCheck):
         url = request.url.strip()
         return check_own_server(url, (request.model or "").strip() or None, own_server.api_key(),
-                                app_server=supervisor.serves(url))
+                                app_server=supervisor.serves(url), allow_remote=request.allow_remote)
 
     return app

@@ -15,6 +15,7 @@ import type {
 import { assessCapability } from './capability'
 import { mergeDeep, readStorage, useConfigStore, writeStorage } from './config'
 import { useHardwareStore } from './hardware'
+import { remoteHostOf } from './ownServer'
 import { useSidecarStore } from './sidecar'
 
 export const POLL_MS = 1000
@@ -22,6 +23,8 @@ const MODE_KEY = 'table-extract.model-mode'
 const CHOICE_KEY = 'table-extract.model-choice'
 /** The address and model of the user's own server, kept while the app runs its model instead. */
 const OWN_KEY = 'table-extract.own-server'
+/** allowRemote: the user agreed to send the pages to that server, on another computer. */
+type OwnSaved = { url: string; model: string; allowRemote?: boolean }
 
 /** "app": the app downloads and starts the model. "own": a server the user started, at an address they type. */
 export type ModelMode = 'app' | 'own'
@@ -129,6 +132,12 @@ export const useModelsStore = defineStore('models', () => {
   const runningChosen = computed(() => !!chosen.value && vision.value?.model_id === chosen.value.model_id)
   /** Runs can start: the app's model is up, or the user brings their own server. */
   const ready = computed(() => mode.value === 'own' || (serversState.value === 'ready' && runningChosen.value))
+  /** Runs send the pages to the user's server on another computer: its host, else null. */
+  const pagesSentTo = computed(() => {
+    const server = config.config?.server
+    if (mode.value !== 'own' || !server?.allow_remote) return null
+    return remoteHostOf(server.url)
+  })
 
   const needsPolling = computed(() => activeJobs.value.length > 0 || serversState.value === 'starting')
 
@@ -239,9 +248,13 @@ export const useModelsStore = defineStore('models', () => {
     if (value === mode.value) return
     if (config.config && value === 'own') {
       // The user's own address and model, not the app's server or the defaults: a check fills the model in
-      const saved = readStorage<{ url: string; model: string }>(OWN_KEY)
+      const saved = readStorage<OwnSaved>(OWN_KEY)
       config.set('server.url', saved?.url ?? '')
       config.set('server.model', saved?.model ?? '')
+      config.set('server.allow_remote', saved?.allowRemote === true)
+    } else if (config.config) {
+      // The app's own model is on this computer: pages go nowhere else
+      config.set('server.allow_remote', false)
     }
     mode.value = value
     writeStorage(MODE_KEY, value === 'own' ? 'own' : null)
@@ -253,19 +266,21 @@ export const useModelsStore = defineStore('models', () => {
   // in "own" mode, the remembered address and model come back instead of being overwritten.
   let ownRestored = false
   watch(
-    () => [mode.value, config.config?.server.url, config.config?.server.model] as const,
-    ([current, url, model]) => {
+    () =>
+      [mode.value, config.config?.server.url, config.config?.server.model, config.config?.server.allow_remote] as const,
+    ([current, url, model, allowRemote]) => {
       if (current !== 'own' || url === undefined) return
       if (!ownRestored) {
         ownRestored = true
-        const saved = readStorage<{ url: string; model: string }>(OWN_KEY)
-        if (saved && (saved.url !== url || saved.model !== model)) {
+        const saved = readStorage<OwnSaved>(OWN_KEY)
+        if (saved && (saved.url !== url || saved.model !== model || !!saved.allowRemote !== !!allowRemote)) {
           config.set('server.url', saved.url)
           config.set('server.model', saved.model)
+          config.set('server.allow_remote', saved.allowRemote === true)
           return
         }
       }
-      writeStorage(OWN_KEY, { url, model: model ?? '' })
+      writeStorage(OWN_KEY, { url, model: model ?? '', allowRemote: allowRemote === true })
     },
     { immediate: true },
   )
@@ -316,6 +331,7 @@ export const useModelsStore = defineStore('models', () => {
     if (mode.value !== 'app' || !config.config || !status || serversState.value !== 'ready') return
     const current = JSON.parse(JSON.stringify(config.config)) as typeof config.config
     const merged = mergeDeep(current, status.config)
+    merged.server.allow_remote = false // the app's own model runs on this computer
     if (JSON.stringify(merged) !== JSON.stringify(current)) config.config = merged
   }
 
@@ -384,6 +400,7 @@ export const useModelsStore = defineStore('models', () => {
     serversState,
     runningChosen,
     ready,
+    pagesSentTo,
     jobFor,
     load,
     setOffline,

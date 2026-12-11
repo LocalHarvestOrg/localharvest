@@ -294,8 +294,9 @@ function formatMemory(bytes: number): string {
           </button>
         </div>
         <p class="text-secondary small mb-3">
-          A llama.cpp, vLLM, LM Studio or Ollama server already running on this computer, with a model that reads
-          images. Only addresses on this computer are accepted, so page images never leave it.
+          A llama.cpp, vLLM, LM Studio or Ollama server already running, with a model that reads images. On this
+          computer, page images never leave it. A server on another computer is used only once you agree to send it
+          the pages.
         </p>
         <own-server-setup />
       </div>

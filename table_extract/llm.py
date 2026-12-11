@@ -57,6 +57,11 @@ class ChatClient:
         models_url = f"{self.base_url}/v1/models"
         try:
             response = self.session.get(models_url, timeout=timeout)
+        except requests.exceptions.SSLError as e:
+            raise RuntimeError(
+                f"The https certificate of the model server at {self.base_url} is not trusted (self-signed "
+                "or from a private authority). Use its http:// address over a private network instead."
+            ) from e
         except requests.RequestException as e:
             raise RuntimeError(
                 f"The model server is not reachable at {models_url}. Start it first "
