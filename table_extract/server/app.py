@@ -27,8 +27,14 @@
     POST /servers/start     body: {"model_id", "context"?}
     POST /servers/stop      stops them
 
+    GET  /own-server        {"api_key_set": bool} for a server the user started (the key itself is never sent back)
+    PUT  /own-server/key    body: {"api_key": text or null}. Keeps or forgets that server's API key
+    POST /own-server/check  body: {"url", "model"?, "allow_remote"?}. Whether it answers, its models, whether it reads images
+
 Only /runtime/install, /models/search, /models/hub and /downloads reach the
 network (huggingface.co and github.com), and they refuse while "offline" is on.
+/own-server/check only reaches addresses on this computer, unless the user
+agreed to send pages to a server on another computer ("allow_remote").
 
 Errors are JSON: {"error": code, "message": text}, plus "errors" (a list of
 {field, loc, message, type}) for invalid settings.
@@ -50,13 +56,15 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import __version__
-from ..config import RunConfig
+from ..config import API_KEY_ENV, RunConfig
 from . import estimate, hardware
 from .about import about
 from .catalog import Catalog
 from .checks import check_config, friendly_errors
 from .downloads import JobManager
 from .hub import HubClient, HubError
+from .own_server import OwnServer
+from .own_server import check as check_own_server
 from .runs import EventReader, NoActiveRun, OutputConflict, RunBusy, RunManager, RunnerCommand, default_runner_command
 from .runtime import VARIANTS, Runtime, recommended_variant, variants_for_this_computer
 from .security import LocalOnly
@@ -91,6 +99,7 @@ class Services:
     catalog: Catalog
     jobs: JobManager
     supervisor: Supervisor
+    own_server: Optional[OwnServer] = None  # None = one in storage's folder
 
     @classmethod
     def create(cls, settings: Settings) -> "Services":
@@ -98,7 +107,8 @@ class Services:
         runtime = Runtime(storage, settings.llama_server)
         hub = HubClient(storage.cache)
         return cls(storage=storage, runtime=runtime, hub=hub, catalog=Catalog(storage, hub),
-                   jobs=JobManager(), supervisor=Supervisor(storage, runtime.executable))
+                   jobs=JobManager(), supervisor=Supervisor(storage, runtime.executable),
+                   own_server=OwnServer(storage.root))
 
 
 class ApiError(Exception):
@@ -137,6 +147,16 @@ class StartServers(BaseModel):
     context: Optional[int] = None
 
 
+class OwnServerKey(BaseModel):
+    api_key: Optional[str] = Field(None, max_length=4096)
+
+
+class OwnServerCheck(BaseModel):
+    url: str = Field(..., max_length=2048)
+    model: Optional[str] = Field(None, max_length=512)
+    allow_remote: bool = False
+
+
 def default_config() -> Dict[str, Any]:
     config = RunConfig(inputs=[Path("unset")], output_dir=Path("unset"))
     data = json.loads(config.model_dump_json())
@@ -168,7 +188,17 @@ def create_app(settings: Settings, manager: Optional[RunManager] = None,
     supervisor, catalog, jobs, runtime, storage = (services.supervisor, services.catalog, services.jobs,
                                                    services.runtime, services.storage)
     manager = manager or RunManager(settings.runner_command, cancel_grace=settings.cancel_grace)
-    manager.extra_env = supervisor.run_env
+    own_server = services.own_server or OwnServer(storage.root)
+
+    def run_env(config: RunConfig) -> Dict[str, str]:
+        """The API key for the server a run uses: the app's own llama-server's, or the user's."""
+        servers = [config.extraction_server()] + ([config.triage_server()] if config.triage.enabled else [])
+        if any(supervisor.serves(server.url) for server in servers):
+            return supervisor.run_env()
+        key = own_server.api_key()
+        return {API_KEY_ENV: key} if key else {}
+
+    manager.extra_env = run_env
     probe_cache: Dict[str, Any] = {}
 
     def probe(refresh: bool = False) -> Dict[str, Any]:
@@ -456,5 +486,22 @@ def create_app(settings: Settings, manager: Optional[RunManager] = None,
             raise ApiError(409, "run_active", "A run is in progress.")
         supervisor.stop()
         return supervisor.status()
+
+    # A model server the user started
+
+    @app.get("/own-server")
+    def own_server_status():
+        return own_server.status()
+
+    @app.put("/own-server/key")
+    def own_server_key(request: OwnServerKey):
+        own_server.set_api_key(request.api_key)
+        return own_server.status()
+
+    @app.post("/own-server/check")
+    def own_server_check(request: OwnServerCheck):
+        url = request.url.strip()
+        return check_own_server(url, (request.model or "").strip() or None, own_server.api_key(),
+                                app_server=supervisor.serves(url), allow_remote=request.allow_remote)
 
     return app

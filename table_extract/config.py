@@ -81,6 +81,8 @@ def resolve_workers(workers: Optional[int], slots: Optional[int]) -> int:
 
 def _check_local(url: str, allow_remote: bool) -> str:
     parsed = urlparse(url)
+    if not url.strip():
+        raise ValueError("Enter the address of the model server, e.g. http://localhost:8080/v1/chat/completions.")
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"not an http(s) URL: {url}")
     if not allow_remote and parsed.hostname not in LOCAL_HOSTS:
@@ -96,7 +98,8 @@ class ServerConfig(BaseModel):
 
     url: str = "http://localhost:8000/v1/chat/completions"
     model: str = "qwen"
-    # Only for a server you control on another machine, e.g. through an SSH tunnel
+    # A server on another computer (e.g. on a private network or VPN): every page
+    # image is sent to it. The app sets it only once the user agrees to that.
     allow_remote: bool = False
 
     @model_validator(mode="after")

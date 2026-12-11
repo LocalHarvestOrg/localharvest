@@ -84,7 +84,9 @@ const unplaced = computed(() => config.errors.filter((e) => !placed.value.some((
   <div class="settings-step">
     <step-header
       title="Settings"
-      lead="The model that reads the pages, and how it reads them. Everything happens on this computer. Below, you can also set it up for other types of documents, or to pull out different information."
+      :lead="`The model that reads the pages, and how it reads them. ${
+        models.pagesSentTo ? `Pages are sent to the model server at ${models.pagesSentTo}.` : 'Everything happens on this computer.'
+      } Below, you can also set it up for other types of documents, or to pull out different information.`"
     />
 
     <model-setup />
@@ -228,11 +230,11 @@ const unplaced = computed(() => config.errors.filter((e) => !placed.value.some((
       v-if="models.mode === 'app'"
       v-model:open="open.own"
       title="Use my own model server"
-      description="For people who already run llama.cpp or vLLM on this computer."
+      description="For people who already run llama.cpp, vLLM, LM Studio or Ollama, on this computer or another one on their network."
     >
       <p class="small text-secondary mb-3">
         The app then neither downloads nor starts a model: it sends the pages to the server at the address you
-        give. Only addresses on this computer are accepted.
+        give. A server on another computer gets every page as an image, so the app asks you to agree to that first.
       </p>
       <button-icon
         variant="outline-secondary"

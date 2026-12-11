@@ -224,6 +224,7 @@ const conflictShown = computed({
           </span>
           <span v-else-if="pdfCount && config.canStart && !modelOff" class="text-secondary small">
             {{ pdfCount }} {{ pdfCount === 1 ? 'document' : 'documents' }} with {{ config.config?.server.model }}
+            <template v-if="models.pagesSentTo">on {{ models.pagesSentTo }}</template>
           </span>
           <span v-else-if="config.validating" class="text-secondary small">Checking the settings…</span>
           <span v-else-if="!config.config?.output_dir" class="text-secondary small">

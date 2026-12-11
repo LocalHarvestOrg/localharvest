@@ -5,6 +5,7 @@ import { SidecarClient } from '@/api/client'
 import type { Job, ModelOption, ModelServer, Recommendation, ServerRole, Verdict } from '@/api/types'
 import { useConfigStore } from '@/stores/config'
 import { POLL_MS, useModelsStore } from '@/stores/models'
+import { remoteHostOf, useOwnServerStore } from '@/stores/ownServer'
 import { useSidecarStore } from '@/stores/sidecar'
 
 import schema from './fixtures/schema.json'
@@ -59,6 +60,11 @@ function fakeSidecar() {
     jobs: [] as Job[],
     vision: null as ModelServer | null,
     startRequests: [] as unknown[],
+    ownKey: null as string | null,
+    /** The user's own server: the models it lists and the key it needs. */
+    ownModels: ['served-model'] as string[],
+    ownNeedsKey: null as string | null,
+    ownChecks: [] as { url: string; model: string | null; allow_remote: boolean }[],
   }
 
   function recommendation(): Recommendation {
@@ -159,6 +165,21 @@ function fakeSidecar() {
       case 'POST /servers/stop':
         state.vision = state.vision && { ...state.vision, state: 'stopped' }
         return copy(servers())
+      case 'GET /own-server':
+        return json({ api_key_set: state.ownKey !== null })
+      case 'PUT /own-server/key':
+        state.ownKey = body.api_key || null
+        return json({ api_key_set: state.ownKey !== null })
+      case 'POST /own-server/check': {
+        state.ownChecks.push(body)
+        const base = { url: body.url, listed: false, models: [] as string[], model: null, vision: null, n_ctx: null, slots: null, build: null }
+        if (state.ownNeedsKey && state.ownKey !== state.ownNeedsKey)
+          return json({ ...base, ok: false, error: 'The server asks for an API key. Add it below.' })
+        const models = state.ownModels
+        const model = models.includes(body.model) ? body.model : models.length === 1 ? models[0] : null
+        if (!model) return json({ ...base, listed: true, models, ok: false, error: 'The server serves several models.' })
+        return json({ ...base, listed: true, models, model, ok: true, error: null, vision: true, n_ctx: 16384, slots: 1 })
+      }
     }
     const cancel = path.match(/^\/downloads\/(\d+)\/cancel$/)
     if (cancel) {
@@ -376,6 +397,140 @@ describe('models store', () => {
 
     models.setMode('app')
     expect(config.get('server.url')).toBe('http://127.0.0.1:8002/v1/chat/completions')
+  })
+
+  it('starts the own server settings empty, not on the app’s server, and remembers them', async () => {
+    const { models, config } = await setup((s) => {
+      s.runtime = 'installed'
+      s.installed = new Set([QWEN_ID])
+      s.vision = server('vision', QWEN_ID, 'ready', 8002)
+    })
+    expect(config.get('server.model')).toBe('qwen3.5-9b-q8')
+    models.setMode('own')
+    expect([config.get('server.url'), config.get('server.model')]).toEqual(['', ''])
+
+    config.set('server.url', 'http://localhost:8080/v1/chat/completions')
+    config.set('server.model', 'mine')
+    await vi.runOnlyPendingTimersAsync()
+    models.setMode('app')
+    expect(config.get('server.url')).toBe('http://127.0.0.1:8002/v1/chat/completions')
+    models.setMode('own')
+    expect([config.get('server.url'), config.get('server.model')]).toEqual([
+      'http://localhost:8080/v1/chat/completions',
+      'mine',
+    ])
+  })
+
+  it('brings the own server settings back after a restart', async () => {
+    localStorage.setItem('table-extract.model-mode', '"own"')
+    localStorage.setItem(
+      'table-extract.own-server',
+      JSON.stringify({ url: 'http://localhost:8090/v1/chat/completions', model: 'mine' }),
+    )
+    const { models, config } = await setup()
+    expect(models.mode).toBe('own')
+    await vi.runOnlyPendingTimersAsync()
+    expect([config.get('server.url'), config.get('server.model')]).toEqual([
+      'http://localhost:8090/v1/chat/completions',
+      'mine',
+    ])
+    config.set('server.url', 'http://localhost:8091/v1/chat/completions')
+    await vi.runOnlyPendingTimersAsync()
+    expect(JSON.parse(localStorage.getItem('table-extract.own-server')!).url).toBe(
+      'http://localhost:8091/v1/chat/completions',
+    )
+  })
+
+  it('checks the own server and fills in the model it serves', async () => {
+    const { models, config, state } = await setup()
+    models.setMode('own')
+    const own = useOwnServerStore()
+    config.set('server.url', 'http://localhost:8080/v1/chat/completions')
+    await own.check()
+    expect(state.ownChecks).toEqual([{ url: 'http://localhost:8080/v1/chat/completions', model: null, allow_remote: false }])
+    expect(own.result?.ok).toBe(true)
+    expect(config.get('server.model')).toBe('served-model')
+    expect(own.current).toBe(true)
+
+    // Several models: nothing is picked until the user chooses
+    state.ownModels = ['a', 'b']
+    config.set('server.model', '')
+    await own.check()
+    expect(own.result?.ok).toBe(false)
+    expect(config.get('server.model')).toBe('')
+    await own.chooseModel('b')
+    expect(own.result?.ok).toBe(true)
+    expect(config.get('server.model')).toBe('b')
+
+    config.set('server.url', 'http://localhost:9/v1/chat/completions')
+    expect(own.current).toBe(false)
+  })
+
+  it('knows which addresses are on another computer', () => {
+    expect(remoteHostOf('http://localhost:8080/v1/chat/completions')).toBeNull()
+    expect(remoteHostOf('http://127.0.0.1:8080/v1/chat/completions')).toBeNull()
+    expect(remoteHostOf('http://[::1]:8080/v1/chat/completions')).toBeNull()
+    expect(remoteHostOf('http://192.0.2.5:4000/v1/chat/completions')).toBe('192.0.2.5')
+    expect(remoteHostOf('https://gpu.example.org/v1/chat/completions')).toBe('gpu.example.org')
+    expect(remoteHostOf('gpu:4000')).toBeNull()
+    expect(remoteHostOf('')).toBeNull()
+  })
+
+  it('checks and uses a server on another computer only once the user agrees', async () => {
+    const { models, config, state } = await setup((s) => {
+      s.runtime = 'installed'
+      s.installed = new Set([QWEN_ID])
+      s.vision = server('vision', QWEN_ID, 'ready', 8002)
+    })
+    models.setMode('own')
+    const own = useOwnServerStore()
+    const url = 'http://192.0.2.5:4000/v1/chat/completions'
+    config.set('server.url', url)
+    expect(own.remoteHost).toBe('192.0.2.5')
+    expect(own.needsConsent).toBe(true)
+    await own.check()
+    expect(state.ownChecks).toEqual([])
+    expect(own.result).toBeNull()
+    expect(models.pagesSentTo).toBeNull()
+
+    await own.setAllowRemote(true)
+    expect(config.get('server.allow_remote')).toBe(true)
+    expect(state.ownChecks).toEqual([{ url, model: null, allow_remote: true }])
+    expect(own.result?.ok).toBe(true)
+    expect(models.pagesSentTo).toBe('192.0.2.5')
+
+    // The app's own model never gets it; the user's server gets it back
+    await vi.runOnlyPendingTimersAsync()
+    models.setMode('app')
+    expect(config.get('server.allow_remote')).toBe(false)
+    expect(models.pagesSentTo).toBeNull()
+    models.setMode('own')
+    expect([config.get('server.url'), config.get('server.allow_remote')]).toEqual([url, true])
+
+    await own.setAllowRemote(false)
+    expect(own.result).toBeNull()
+    expect(models.pagesSentTo).toBeNull()
+  })
+
+  it('saves the own server’s key, then checks again with it', async () => {
+    const { models, config, state } = await setup((s) => {
+      s.ownNeedsKey = 'secret'
+    })
+    models.setMode('own')
+    const own = useOwnServerStore()
+    config.set('server.url', 'http://localhost:8080/v1/chat/completions')
+    await own.loadStatus()
+    expect(own.apiKeySet).toBe(false)
+    await own.check()
+    expect(own.result?.error).toContain('API key')
+
+    expect(await own.setApiKey('secret')).toBe(true)
+    expect(own.apiKeySet).toBe(true)
+    expect(state.ownChecks).toHaveLength(2)
+    expect(own.result?.ok).toBe(true)
+
+    await own.setApiKey(null)
+    expect(own.apiKeySet).toBe(false)
   })
 
   it('remembers another choice, and switches the servers to it', async () => {
