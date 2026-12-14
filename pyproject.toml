@@ -12,6 +12,8 @@ dependencies = [
     "pydantic>=2.7",
     "pypdfium2>=4.30",
     "requests>=2.32.4",
+    # https certificates checked by the operating system (table_extract/system_certificates.py)
+    "truststore>=0.10",
     "uvicorn>=0.30",
 ]
 

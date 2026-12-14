@@ -22,6 +22,8 @@ from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
+from ..system_certificates import is_untrusted_certificate, untrusted_certificate_message
+
 CHUNK = 1024 * 1024
 DISK_MARGIN = 1024 * 1024 * 1024  # left free after a download
 CONNECT_TIMEOUT = 15
@@ -86,6 +88,8 @@ def fetch(session: requests.Session, spec: FileSpec, cancel: threading.Event,
         try:
             response = session.get(spec.url, headers=headers, stream=True, timeout=(CONNECT_TIMEOUT, READ_TIMEOUT))
         except requests.RequestException as e:
+            if is_untrusted_certificate(e):
+                raise DownloadError(untrusted_certificate_message(_host(spec.url))) from e
             raise DownloadError(f"Cannot reach {_host(spec.url)}: {e}") from e
         with response:
             if response.status_code == 416 and offset:  # already complete
