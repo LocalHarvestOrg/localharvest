@@ -5,7 +5,8 @@
 export interface ServerConfig {
   url: string
   model: string
-  allow_remote: boolean
+  /** The host of a server on another computer that the user agreed to send the pages to. */
+  allowed_host: string | null
 }
 
 export interface Sampling {
@@ -401,4 +402,28 @@ export interface ServersStatus {
 export interface StartServers {
   model_id: string
   context?: number
+}
+
+/** GET /own-server: a model server the user started. The API key itself is never sent back. */
+export interface OwnServerStatus {
+  api_key_set: boolean
+}
+
+/** POST /own-server/check: what the server at an address serves, and whether a run can use it. */
+export interface OwnServerCheck {
+  /** It answered a one-token request with an image. */
+  ok: boolean
+  error: string | null
+  url: string
+  /** It answered GET /v1/models (with or without models). */
+  listed: boolean
+  /** The models it lists (GET /v1/models); some servers list none. */
+  models: string[]
+  /** The model to use: the one asked for if listed, else the only one listed. Null when it serves several. */
+  model: string | null
+  /** It reads images; null when that could not be tested. */
+  vision: boolean | null
+  n_ctx: number | null
+  slots: number | null
+  build: string | null
 }

@@ -28,6 +28,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Deque, Dict, List, Optional
+from urllib.parse import urlparse
 
 import psutil
 import requests
@@ -348,6 +349,15 @@ class Supervisor:
         if vision and vision.state != "stopped":
             patch["server"] = {"url": f"{vision.url}/v1/chat/completions", "model": vision.spec.alias}
         return patch
+
+    def serves(self, url: str) -> bool:
+        """url points at one of these servers (on this computer, at its port)."""
+        parsed = urlparse(url)
+        if parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
+            return False
+        with self._lock:
+            return any(server.port == parsed.port for server in self._servers.values()
+                       if server.state in ("starting", "ready"))
 
     def run_env(self) -> Dict[str, str]:
         """Added to a run's environment: the key for these servers."""

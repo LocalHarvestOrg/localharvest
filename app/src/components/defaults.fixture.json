@@ -5,7 +5,7 @@
   "server": {
     "url": "http://localhost:8000/v1/chat/completions",
     "model": "qwen",
-    "allow_remote": false
+    "allowed_host": null
   },
   "sampling": {
     "temperature": null,

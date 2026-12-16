@@ -32,6 +32,7 @@ import psutil  # noqa: E402
 import requests  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from table_extract.config import RunConfig  # noqa: E402
 from table_extract.server import catalog as catalog_module  # noqa: E402
 from table_extract.server import estimate, gguf, runtime  # noqa: E402
 from table_extract.server.app import Services, Settings, create_app  # noqa: E402
@@ -880,8 +881,17 @@ class Endpoints(unittest.TestCase):
         self.assertEqual(status["config"], {"server": {"url": status["servers"]["vision"]["url"], "model": "m-q8_0"}})
         busy = self.client.delete("/models/installed", params={"id": "org/M-GGUF:Q8_0"})
         self.assertEqual(busy.json()["error"], "model_in_use")
-        # A run started now gets the servers' key
-        self.assertEqual(self.app.state.manager.extra_env(), {"TABLE_EXTRACT_API_KEY": self.services.supervisor.api_key})
+        # A run gets the key of the server it uses: the app's own, or the one the user started
+        self.assertEqual(self.client.put("/own-server/key", json={"api_key": "user-key"}).json(), {"api_key_set": True})
+        extra_env = self.app.state.manager.extra_env
+
+        def run_on(url: str) -> RunConfig:
+            return RunConfig(inputs=[Path("a.pdf")], output_dir=Path("out"), server={"url": url, "model": "m"})
+
+        app_url = status["servers"]["vision"]["url"]
+        self.assertEqual(extra_env(run_on(app_url)), {"TABLE_EXTRACT_API_KEY": self.services.supervisor.api_key})
+        self.assertEqual(extra_env(run_on("http://localhost:1/v1/chat/completions")),
+                         {"TABLE_EXTRACT_API_KEY": "user-key"})
         self.assertEqual(self.client.post("/servers/stop").json()["servers"]["vision"]["state"], "stopped")
 
 
