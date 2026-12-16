@@ -87,6 +87,7 @@ It listens on `127.0.0.1` only and prints one JSON line when ready, with the por
 - `--llama-server PATH`: llama-server to use. Default: `TABLE_EXTRACT_LLAMA_SERVER`, then the app's llama.cpp, then the PATH.
 - `--data-dir PATH`: where models, llama.cpp and settings go. Default: `TABLE_EXTRACT_DATA_DIR`, then `~/Library/Application Support/org.icij.localharvest` (macOS), `%LOCALAPPDATA%\org.icij.localharvest` (Windows), `~/.local/share/org.icij.localharvest` (Linux).
 - `--stop-when-stdin-closes`: exit when the app that started it does.
+- https certificates are checked against the operating system's trusted authorities on Windows and macOS, as a browser does, so a network that inspects https traffic works once IT trusts its authority there. Elsewhere it uses the authorities bundled with requests. `TABLE_EXTRACT_SYSTEM_CERTIFICATES=1` or `0` turns it on or off (`table_extract/system_certificates.py`).
 
 Trying it with curl:
 

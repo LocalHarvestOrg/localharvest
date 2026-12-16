@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 import requests
 
+from ..system_certificates import is_untrusted_certificate, untrusted_certificate_message
 from . import gguf
 from .storage import read_json, write_json
 
@@ -114,6 +115,8 @@ class HubClient:
         try:
             response = self.session.get(url, params=params, headers=self._auth(), timeout=TIMEOUT)
         except requests.RequestException as e:
+            if is_untrusted_certificate(e):
+                raise HubError(untrusted_certificate_message("huggingface.co")) from e
             raise HubError(f"Cannot reach huggingface.co: {e}") from e
         if response.status_code == 404:
             raise HubError("Not found on huggingface.co.")
@@ -184,6 +187,8 @@ class HubClient:
         try:
             metadata = gguf.read_url(self.session, self.download_url(repo, revision, path), headers=self._auth())
         except requests.RequestException as e:
+            if is_untrusted_certificate(e):
+                raise HubError(untrusted_certificate_message("huggingface.co")) from e
             raise HubError(f"Cannot read {path} from huggingface.co: {e}") from e
         except gguf.GGUFError as e:
             raise HubError(f"{path} is not a usable GGUF file: {e}") from e

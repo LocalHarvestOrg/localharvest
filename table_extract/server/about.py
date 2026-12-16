@@ -15,7 +15,7 @@ from typing import Any, Dict, Optional
 from .. import __version__
 from .catalog import curated
 
-LIBRARIES = ("fastapi", "starlette", "uvicorn", "pydantic", "requests", "pypdfium2", "pillow", "psutil")
+LIBRARIES = ("fastapi", "starlette", "uvicorn", "pydantic", "requests", "pypdfium2", "pillow", "psutil", "truststore")
 
 
 def _license(meta: Message) -> Optional[str]:

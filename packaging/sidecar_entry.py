@@ -6,7 +6,7 @@ calling this binary again with `run` (table_extract/server/runs.py).
 
 import sys
 
-from table_extract.__main__ import main
+from table_extract.__main__ import cli
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

@@ -17,6 +17,7 @@ from pydantic import ValidationError
 
 from .config import RunConfig
 from .runner import run
+from .system_certificates import use_system_certificates
 
 
 def main(argv=None) -> int:
@@ -63,5 +64,11 @@ def main(argv=None) -> int:
     return run(config, overwrite=args.overwrite)
 
 
+def cli() -> int:
+    """The command as started by the app or a terminal: main, with the system's certificate authorities."""
+    use_system_certificates()  # before any connection: downloads, Hugging Face, the model server
+    return main()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())
