@@ -23,12 +23,19 @@ export function remoteHostOf(url: string): string | null {
   }
 }
 
+/** Whether a host is the one the user agreed to send the pages to: the same name, in any case. */
+export function sameHost(host: string | null, allowed: unknown): boolean {
+  const plain = (h: string) => h.replace(/^\[|\]$/g, '').toLowerCase()
+  return !!host && typeof allowed === 'string' && plain(allowed) === plain(host)
+}
+
 /**
  * "Use my own model server": the check of the server at the address in the settings
  * (it answers, which models it serves, whether the model reads images) and its API key,
  * which the sidecar keeps and never sends back. A check fills in the model name.
  * A server on another computer is checked, and used, only once the user agrees to
- * send it the pages (server.allow_remote).
+ * send it the pages (server.allowed_host). The agreement names its host: once the
+ * address points to another computer, the user has to agree again.
  */
 export const useOwnServerStore = defineStore('ownServer', () => {
   const sidecar = useSidecarStore()
@@ -46,8 +53,13 @@ export const useOwnServerStore = defineStore('ownServer', () => {
   const model = computed(() => String(config.get('server.model') ?? '').trim())
   /** The address is on another computer: its host, else null. */
   const remoteHost = computed(() => remoteHostOf(url.value))
-  /** The user agreed to send the pages to a server on another computer. */
-  const allowRemote = computed(() => config.get('server.allow_remote') === true)
+  /** The host the user agreed to send the pages to, if any (it may be an earlier address's). */
+  const allowedHost = computed(() => {
+    const host = config.get('server.allowed_host')
+    return typeof host === 'string' && host ? host : null
+  })
+  /** The user agreed to send the pages to the server at this address's host. */
+  const allowRemote = computed(() => sameHost(remoteHost.value, allowedHost.value))
   /** The address is on another computer and the user has not agreed to send it the pages yet. */
   const needsConsent = computed(() => !!remoteHost.value && !allowRemote.value)
   /** The last check was about the address in the settings now. */
@@ -73,7 +85,7 @@ export const useOwnServerStore = defineStore('ownServer', () => {
     checking.value = true
     error.value = null
     try {
-      const answer = await sidecar.api.checkOwnServer(url.value, model.value || null, allowRemote.value, mine.signal)
+      const answer = await sidecar.api.checkOwnServer(url.value, model.value || null, allowedHost.value, mine.signal)
       if (controller !== mine) return
       result.value = answer
       // The model the server serves: nobody has to type its name
@@ -109,9 +121,9 @@ export const useOwnServerStore = defineStore('ownServer', () => {
     return true
   }
 
-  /** Agrees (or no longer agrees) to send the pages to the server on another computer. */
+  /** Agrees (or no longer agrees) to send the pages to the server on another computer, at this host only. */
   async function setAllowRemote(allowed: boolean): Promise<void> {
-    config.set('server.allow_remote', allowed)
+    config.set('server.allowed_host', allowed && remoteHost.value ? remoteHost.value : null)
     await check()
   }
 

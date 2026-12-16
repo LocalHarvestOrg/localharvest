@@ -98,8 +98,18 @@ class Config(unittest.TestCase):
     def test_remote_servers_refused(self):
         with self.assertRaises(ValidationError):
             ServerConfig(url="http://192.168.1.20:8000/v1/chat/completions")
-        ServerConfig(url="http://192.168.1.20:8000/v1/chat/completions", allow_remote=True)
+        ServerConfig(url="http://192.168.1.20:8000/v1/chat/completions", allowed_host="192.168.1.20")
         ServerConfig(url="http://127.0.0.1:8080/v1/chat/completions")
+
+    def test_the_agreement_is_for_one_host(self):
+        # The address moved to another computer: the agreement for the first one does not follow it
+        with self.assertRaisesRegex(ValidationError, "server.allowed_host is 192.168.1.30"):
+            ServerConfig(url="http://192.168.1.30:8000/v1/chat/completions", allowed_host="192.168.1.20")
+        # A config written before (allow_remote: true) is refused until allowed_host is set
+        with self.assertRaises(ValidationError):
+            ServerConfig.model_validate({"url": "http://192.168.1.20:8000/v1/chat/completions", "allow_remote": True})
+        ServerConfig(url="https://GPU.internal:4000/v1/chat/completions", allowed_host="gpu.internal")
+        ServerConfig(url="http://[fd00::1]:8000/v1/chat/completions", allowed_host="[fd00::1]")
 
     def test_automatic_workers(self):
         self.assertIsNone(RunConfig(inputs=[Path("in")], output_dir=Path("out")).extraction.workers)

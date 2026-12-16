@@ -79,16 +79,26 @@ def resolve_workers(workers: Optional[int], slots: Optional[int]) -> int:
     return workers or slots or AUTO_WORKERS
 
 
-def _check_local(url: str, allow_remote: bool) -> str:
+def normalize_host(host: Optional[str]) -> Optional[str]:
+    """A host name as urlparse gives it: lower case, an IPv6 address without its brackets."""
+    host = (host or "").strip().strip("[]").lower()
+    return host or None
+
+
+def _check_local(url: str, allowed_host: Optional[str]) -> str:
+    """url, if pages may be sent there: a server on this machine, or on allowed_host."""
     parsed = urlparse(url)
     if not url.strip():
         raise ValueError("Enter the address of the model server, e.g. http://localhost:8080/v1/chat/completions.")
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"not an http(s) URL: {url}")
-    if not allow_remote and parsed.hostname not in LOCAL_HOSTS:
+    host = normalize_host(parsed.hostname)
+    # The agreement names one host: another address elsewhere needs its own
+    if host not in LOCAL_HOSTS and host != normalize_host(allowed_host):
         raise ValueError(
-            f"{url} is not on this machine. Page images would leave it, so only "
-            "localhost servers are allowed (see 'Documents stay on your computer' in the README)."
+            f"{url} is not on this machine. Page images would leave it, so only localhost "
+            f"servers are allowed, and a server elsewhere only once server.allowed_host is {host} "
+            "(see 'Documents stay on your computer' in the README)."
         )
     return url
 
@@ -98,13 +108,14 @@ class ServerConfig(BaseModel):
 
     url: str = "http://localhost:8000/v1/chat/completions"
     model: str = "qwen"
-    # A server on another computer (e.g. on a private network or VPN): every page
-    # image is sent to it. The app sets it only once the user agrees to that.
-    allow_remote: bool = False
+    # The host of a server on another computer (e.g. on a private network or VPN)
+    # that every page image may be sent to. The app sets it only once the user
+    # agrees to that, for that host: an address on any other host is refused.
+    allowed_host: Optional[str] = Field(default=None, max_length=255)
 
     @model_validator(mode="after")
     def _local_only(self) -> "ServerConfig":
-        _check_local(self.url, self.allow_remote)
+        _check_local(self.url, self.allowed_host)
         return self
 
     @property

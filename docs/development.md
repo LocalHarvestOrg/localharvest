@@ -122,7 +122,7 @@ Errors are JSON: `{"error": "<code>", "message": "<text>"}`.
 | `POST /downloads`, `GET /downloads`, `POST /downloads/{id}/cancel` | Download a model and its projector (disk space checked, resumable, SHA-256 checked) |
 | `GET /servers`, `POST /servers/start`, `POST /servers/stop` | The supervised llama-server: state, address, logs, and the run settings that point at it |
 | `GET /own-server`, `PUT /own-server/key` | Whether an API key is kept for a server the user started; keep or forget it. The key is never sent back |
-| `POST /own-server/check` | `{"url", "model"?, "allow_remote"?}`. Lists the server's models (`/v1/models`), picks the only one, and sends a one-token request with a small image to test the model name and that it reads images. Addresses on another computer only with `allow_remote` (the user agreed to send it the pages), else nothing is sent |
+| `POST /own-server/check` | `{"url", "model"?, "allowed_host"?}`. Lists the server's models (`/v1/models`), picks the only one, and sends a one-token request with a small image to test the model name and that it reads images. Addresses on another computer only when `allowed_host` is their host (the user agreed to send that computer the pages), else nothing is sent |
 
 ### Security
 

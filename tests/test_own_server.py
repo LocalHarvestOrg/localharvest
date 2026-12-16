@@ -171,16 +171,30 @@ class CheckTest(unittest.TestCase):
         get.assert_not_called()
         self.assertFalse(result["ok"])
         self.assertIn("another computer", result["error"])
-        self.assertIn("not an http(s) URL", check("ftp://192.0.2.1/v1/chat/completions", None, None, allow_remote=True)["error"])
+        self.assertIn("not an http(s) URL", check("ftp://192.0.2.1/v1/chat/completions", None, None, allowed_host="192.0.2.1")["error"])
 
     def test_a_server_on_another_computer_once_agreed(self):
         # The fake server is on this computer: pretend it is not
         server = self.serve(["qwen3-vl-8b"], key="k")
         with mock.patch("table_extract.server.own_server.LOCAL_HOSTS", set()):
             self.assertIn("another computer", check(server.url, None, "k")["error"])
-            result = check(server.url, None, "k", allow_remote=True)
+            result = check(server.url, None, "k", allowed_host="127.0.0.1")
         self.assertTrue(result["ok"], result["error"])
         self.assertEqual(result["model"], "qwen3-vl-8b")
+
+    def test_the_agreement_is_for_one_computer(self):
+        # Agreed for one host, the address now points to another: nothing is sent, the key neither
+        with mock.patch("requests.Session.get") as get:
+            result = check("http://192.0.2.2:4000/v1/chat/completions", None, "key", allowed_host="192.0.2.1")
+            self.assertIn("another computer", result["error"])
+            self.assertIn("another computer", check("http://gpu.internal.evil.example/v1/chat/completions", None, "key",
+                                                    allowed_host="gpu.internal")["error"])
+        get.assert_not_called()
+        # The same host in another case or port, or an IPv6 address with or without brackets, is the same computer
+        with mock.patch("requests.Session.get", side_effect=requests.ConnectionError()) as get:
+            check("http://GPU.internal:9000/v1/chat/completions", None, None, allowed_host="gpu.internal")
+            check("http://[fd00::1]:4000/v1/chat/completions", None, None, allowed_host="[FD00::1]")
+        self.assertEqual(get.call_count, 2)
 
     def test_another_computer_that_does_not_answer_points_at_the_network(self):
         server = self.serve([])
@@ -189,11 +203,11 @@ class CheckTest(unittest.TestCase):
         server.server_close()
         with mock.patch("table_extract.server.own_server.LOCAL_HOSTS", set()), \
                 mock.patch("table_extract.server.own_server.is_loopback", return_value=False):
-            self.assertIn("VPN", check(url, None, None, allow_remote=True)["error"])
+            self.assertIn("VPN", check(url, None, None, allowed_host="127.0.0.1")["error"])
 
     def test_an_untrusted_certificate_is_named(self):
         with mock.patch("requests.Session.get", side_effect=requests.exceptions.SSLError("self-signed")):
-            result = check("https://gpu.internal:4000/v1/chat/completions", None, None, allow_remote=True)
+            result = check("https://gpu.internal:4000/v1/chat/completions", None, None, allowed_host="gpu.internal")
             self.assertIn("certificate is not trusted", result["error"])
             with self.assertRaisesRegex(RuntimeError, "certificate"):
                 ChatClient("https://gpu.internal:4000/v1/chat/completions", "m").check()
@@ -264,9 +278,9 @@ class EndpointsTest(unittest.TestCase):
         url = "http://192.0.2.1:4000/v1/chat/completions"
         with mock.patch("table_extract.server.app.check_own_server", wraps=lambda *a, **k: {"ok": False, **k}) as checked:
             self.client.post("/own-server/check", json={"url": url})
-            self.assertFalse(checked.call_args.kwargs["allow_remote"])
-            self.client.post("/own-server/check", json={"url": url, "allow_remote": True})
-            self.assertTrue(checked.call_args.kwargs["allow_remote"])
+            self.assertIsNone(checked.call_args.kwargs["allowed_host"])
+            self.client.post("/own-server/check", json={"url": url, "allowed_host": "192.0.2.1"})
+            self.assertEqual(checked.call_args.kwargs["allowed_host"], "192.0.2.1")
 
     def test_runs_on_the_users_server_get_its_key(self):
         from table_extract.config import RunConfig

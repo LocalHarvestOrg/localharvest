@@ -68,4 +68,4 @@ For Qianfan OCR (`baidu/Qianfan-OCR` into `./models/qianfan-ocr`), add `--trust-
 - `--enforce-eager`: less GPU memory and faster start, slightly slower runs. Drop it if you have headroom.
 - `HF_HUB_OFFLINE=1`: load the local copy and make no Hub calls.
 
-Keep the server on the same machine as the documents when you can. A server elsewhere means every page image crosses the network, which is why the pipeline refuses non-local addresses unless `server.allow_remote` is set (in the app: the "Send the pages to …" box).
+Keep the server on the same machine as the documents when you can. A server elsewhere means every page image crosses the network, which is why the pipeline refuses non-local addresses unless `server.allowed_host` names their host (in the app: the "Send the pages to …" box, which only covers that computer).

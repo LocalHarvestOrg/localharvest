@@ -150,10 +150,18 @@
                     "title": "Model",
                     "type": "string"
                 },
-                "allow_remote": {
-                    "default": false,
-                    "title": "Allow Remote",
-                    "type": "boolean"
+                "allowed_host": {
+                    "anyOf": [
+                        {
+                            "maxLength": 255,
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "title": "Allowed Host"
                 }
             },
             "title": "ServerConfig",

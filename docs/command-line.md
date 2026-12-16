@@ -77,6 +77,6 @@ Each attempt logs `completion/budget tokens` and `tok/entity`, the quickest way 
 
 ## Keeping documents local
 
-- Server addresses not on this computer (`localhost`, `127.0.0.1`, `::1`) are refused unless `server.allow_remote` is `true`. Leave it off for sensitive documents.
+- Server addresses not on this computer (`localhost`, `127.0.0.1`, `::1`) are refused unless `server.allowed_host` is their host, for example `"allowed_host": "gpu.internal"` for `https://gpu.internal:4000/v1/chat/completions`. An address on any other host is still refused. Leave it unset for sensitive documents. (The earlier `server.allow_remote` is ignored: set `allowed_host` instead.)
 - If the server needs an API key, export it as `TABLE_EXTRACT_API_KEY`. It is never written to the output folder.
 - The pipeline makes no other network calls.

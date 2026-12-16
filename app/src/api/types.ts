@@ -5,7 +5,8 @@
 export interface ServerConfig {
   url: string
   model: string
-  allow_remote: boolean
+  /** The host of a server on another computer that the user agreed to send the pages to. */
+  allowed_host: string | null
 }
 
 export interface Sampling {

@@ -11,7 +11,7 @@ app. Runs that use that server get it through TABLE_EXTRACT_API_KEY, never in
 run.json; runs that use the app's own llama-server get that server's key.
 
 A server on another computer (a GPU machine on a VPN, say) is checked only once
-the user agreed to send it the pages (allow_remote), as runs only use it then.
+the user agreed to send it the pages (allowed_host, that very host), as runs only use it then.
 """
 
 import base64
@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 import requests
 from PIL import Image
 
-from ..config import LOCAL_HOSTS, _check_local
+from ..config import LOCAL_HOSTS, _check_local, normalize_host
 from ..llm import ChatClient, is_loopback, page_content
 from .storage import read_json, write_json
 
@@ -87,24 +87,26 @@ class OwnServer:
 
 
 def check(url: str, model: Optional[str], api_key: Optional[str], app_server: bool = False,
-          allow_remote: bool = False) -> Dict[str, Any]:
+          allowed_host: Optional[str] = None) -> Dict[str, Any]:
     """What the server at url serves, and whether a run can use it.
 
     "ok" is true when it answered a request with an image. "listed" is true once
     it answered GET /v1/models, which may list no model. "model" is the model
     to use: the one asked for if the server lists it, else the only one it lists.
     "vision" is None when that could not be tested. app_server: url is the
-    llama-server the app started itself, which is not the user's. allow_remote:
-    the user agreed to send pages to a server on another computer.
+    llama-server the app started itself, which is not the user's. allowed_host:
+    the server on another computer the user agreed to send pages to, by host.
     """
     result: Dict[str, Any] = {"ok": False, "error": None, "url": url, "listed": False, "models": [], "model": model or None,
                               "vision": None, "n_ctx": None, "slots": None, "build": None}
     try:
-        _check_local(url, allow_remote=True)
+        # Only whether it is an address here; where it is comes next
+        _check_local(url, allowed_host=urlparse(url).hostname)
     except ValueError as e:
         result["error"] = str(e)
         return result
-    if not allow_remote and urlparse(url).hostname not in LOCAL_HOSTS:
+    host = normalize_host(urlparse(url).hostname)
+    if host not in LOCAL_HOSTS and host != normalize_host(allowed_host):
         result["error"] = REMOTE_REFUSED
         return result
     if app_server:

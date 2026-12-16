@@ -107,6 +107,7 @@ onMounted(async () => {
         <label :for="remoteId" class="form-check-label fw-medium">
           Send the pages to <span class="font-monospace">{{ own.remoteHost }}</span>
         </label>
+        <div class="form-text mt-0">For this computer only: if the address changes to another one, the app asks again.</div>
       </div>
     </div>
 
