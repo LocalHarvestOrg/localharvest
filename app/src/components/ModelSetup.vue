@@ -47,7 +47,7 @@ const settingUp = computed(
 )
 const setupSteps = computed(() => [
   { title: 'Install the program that runs the model', done: models.runtimeInstalled && !installing.value },
-  { title: 'Download the model', done: !models.needsDownload && !models.downloading },
+  { title: 'Download the model', done: !!chosen.value && !models.needsDownload && !models.downloading },
   { title: 'Load the model', done: false },
 ])
 
@@ -94,7 +94,9 @@ function formatMemory(bytes: number): string {
           {{ isRecommendation || !chosen ? 'The model recommended for this computer' : 'The model you chose' }}
         </div>
 
-        <p v-if="!chosen" class="mb-0">{{ models.recommendation.reason }}</p>
+        <!-- On Windows and Linux there is no recommendation until llama.cpp has looked at the GPU:
+             the reason, then the setup, which starts with installing llama.cpp -->
+        <p v-if="!chosen" :class="settingUp ? 'mb-3' : 'mb-0'">{{ models.recommendation.reason }}</p>
 
         <template v-else>
           <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
@@ -121,165 +123,171 @@ function formatMemory(bytes: number): string {
               Stop it
             </button>
           </p>
+        </template>
 
-          <!-- The one-time setup -->
-          <template v-if="settingUp">
-            <p class="mb-3">
-              <span class="fw-medium">Before the first run, the app needs a one-time setup.</span>
-              It downloads what reads the pages, then works offline.
-            </p>
-            <ol class="model-setup__steps list-unstyled mb-3">
-              <li
-                v-for="(item, index) in setupSteps"
-                :key="item.title"
-                class="model-setup__step"
-                :class="{ 'model-setup__step--done': item.done }"
-              >
-                <span class="model-setup__number">
-                  <app-icon v-if="item.done" :name="IPhCheckCircle" class="text-success" size="lg" />
-                  <template v-else>{{ index + 1 }}</template>
-                </span>
-                <div class="flex-grow-1 min-width-0">
-                  <div class="fw-medium">{{ item.title }}</div>
+        <!-- The one-time setup -->
+        <template v-if="settingUp">
+          <p class="mb-3">
+            <span class="fw-medium">Before the first run, the app needs a one-time setup.</span>
+            It downloads what reads the pages, then works offline.
+          </p>
+          <ol class="model-setup__steps list-unstyled mb-3">
+            <li
+              v-for="(item, index) in setupSteps"
+              :key="item.title"
+              class="model-setup__step"
+              :class="{ 'model-setup__step--done': item.done }"
+            >
+              <span class="model-setup__number">
+                <app-icon v-if="item.done" :name="IPhCheckCircle" class="text-success" size="lg" />
+                <template v-else>{{ index + 1 }}</template>
+              </span>
+              <div class="flex-grow-1 min-width-0">
+                <div class="fw-medium">{{ item.title }}</div>
 
-                  <!-- 1. llama.cpp -->
-                  <template v-if="index === 0 && !item.done">
-                    <job-progress v-if="runtimeJob" :job="runtimeJob" label="The program" class="mt-2" />
-                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                      <button-icon
-                        v-if="installing"
-                        variant="outline-secondary"
-                        size="sm"
-                        :icon-left="IPhX"
-                        label="Cancel"
-                        :loading="models.busy === 'cancel'"
-                        @click="models.cancelJob(runtimeJob!.id)"
-                      />
-                      <button-icon
-                        v-else
-                        variant="action"
-                        :icon-left="IPhDownloadSimple"
-                        :label="runtimeJob?.state === 'failed' || runtimeJob?.state === 'cancelled'
-                          ? 'Try again'
-                          : `Install${runtimeVariant ? ` (${formatBytes(runtimeVariant.download_bytes)})` : ''}`"
-                        :loading="models.busy === 'install'"
-                        :disabled="models.offline"
-                        @click="models.installRuntime()"
-                      />
-                    </div>
-                  </template>
-
-                  <!-- 2. The model files -->
-                  <template v-else-if="index === 1 && !item.done">
-                    <job-progress v-for="d in visibleJobs" :key="d.model.id" :job="d.job!" :label="d.model.label" class="mt-2" />
-                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                      <button-icon
-                        v-if="models.downloading"
-                        variant="outline-secondary"
-                        size="sm"
-                        :icon-left="IPhX"
-                        label="Cancel download"
-                        :loading="models.busy === 'cancel'"
-                        @click="models.cancelDownloads()"
-                      />
-                      <button-icon
-                        v-else
-                        :variant="models.runtimeInstalled || installing ? 'action' : 'outline-action'"
-                        :icon-left="IPhDownloadSimple"
-                        :label="`${paused ? 'Resume download' : 'Download'} (${formatBytes(downloadBytes)})`"
-                        :loading="models.busy === 'download'"
-                        :disabled="models.offline"
-                        @click="models.download()"
-                      />
-                      <span v-if="models.downloading" class="small text-secondary">
-                        You can cancel and resume later; nothing downloaded so far is lost.
-                      </span>
-                    </div>
-                  </template>
-
-                  <div v-else-if="index === 2" class="small text-secondary">
-                    Once the first two are done. It then stays ready for your runs.
+                <!-- 1. llama.cpp -->
+                <template v-if="index === 0 && !item.done">
+                  <job-progress v-if="runtimeJob" :job="runtimeJob" label="The program" class="mt-2" />
+                  <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <button-icon
+                      v-if="installing"
+                      variant="outline-secondary"
+                      size="sm"
+                      :icon-left="IPhX"
+                      label="Cancel"
+                      :loading="models.busy === 'cancel'"
+                      @click="models.cancelJob(runtimeJob!.id)"
+                    />
+                    <button-icon
+                      v-else
+                      variant="action"
+                      :icon-left="IPhDownloadSimple"
+                      :label="runtimeJob?.state === 'failed' || runtimeJob?.state === 'cancelled'
+                        ? 'Try again'
+                        : `Install${runtimeVariant ? ` (${formatBytes(runtimeVariant.download_bytes)})` : ''}`"
+                      :loading="models.busy === 'install'"
+                      :disabled="models.offline"
+                      @click="models.installRuntime()"
+                    />
                   </div>
+                </template>
+
+                <!-- 2. The model files -->
+                <div v-else-if="index === 1 && !chosen" class="small text-secondary">
+                  Once the program is installed, it checks this computer and the app recommends a model.
                 </div>
-              </li>
-            </ol>
+                <template v-else-if="index === 1 && !item.done">
+                  <job-progress v-for="d in visibleJobs" :key="d.model.id" :job="d.job!" :label="d.model.label" class="mt-2" />
+                  <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <button-icon
+                      v-if="models.downloading"
+                      variant="outline-secondary"
+                      size="sm"
+                      :icon-left="IPhX"
+                      label="Cancel download"
+                      :loading="models.busy === 'cancel'"
+                      @click="models.cancelDownloads()"
+                    />
+                    <button-icon
+                      v-else
+                      :variant="models.runtimeInstalled || installing ? 'action' : 'outline-action'"
+                      :icon-left="IPhDownloadSimple"
+                      :label="`${paused ? 'Resume download' : 'Download'} (${formatBytes(downloadBytes)})`"
+                      :loading="models.busy === 'download'"
+                      :disabled="models.offline"
+                      @click="models.download()"
+                    />
+                    <span v-if="models.downloading" class="small text-secondary">
+                      You can cancel and resume later; nothing downloaded so far is lost.
+                    </span>
+                  </div>
+                </template>
 
-            <div v-if="models.offline" class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2">
-              <span class="flex-grow-1">“Work offline” is on, so nothing can be downloaded.</span>
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-secondary"
-                :disabled="models.busy === 'offline'"
-                @click="models.setOffline(false)"
-              >
-                Allow downloads
-              </button>
-            </div>
+                <div v-else-if="index === 2" class="small text-secondary">
+                  Once the first two are done. It then stays ready for your runs.
+                </div>
+              </div>
+            </li>
+          </ol>
 
+          <div v-if="models.offline" class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2">
+            <span class="flex-grow-1">“Work offline” is on, so nothing can be downloaded.</span>
             <button
               type="button"
-              class="btn btn-link btn-sm p-0"
-              :aria-expanded="showDownloads"
-              @click="showDownloads = !showDownloads"
+              class="btn btn-sm btn-outline-secondary"
+              :disabled="models.busy === 'offline'"
+              @click="models.setOffline(false)"
             >
-              What gets downloaded?
+              Allow downloads
             </button>
-            <div v-if="showDownloads" class="small text-secondary mt-2 model-setup__downloads">
-              <p class="mb-1">
-                <span class="fw-medium text-body">llama.cpp</span>, the free program that runs the model on this
-                computer, from github.com<template v-if="runtimeVariant"> ({{ formatBytes(runtimeVariant.download_bytes) }}, {{ runtimeVariant.label }})</template>.
-              </p>
-              <p class="mb-1">
-                <span class="fw-medium text-body">{{ chosen.label }}</span>, from huggingface.co ({{ formatBytes(chosen.download_bytes) }}).
-              </p>
-              <p class="mb-0">
-                Downloaded once and stay on this computer. Your documents are never sent anywhere.
-              </p>
-            </div>
-          </template>
+          </div>
 
-          <!-- Set up: start, starting, ready -->
-          <template v-else-if="models.serversState === 'starting' && models.runningChosen">
-            <div class="d-flex align-items-center gap-2">
-              <app-icon :name="IPhCircleNotch" spin class="text-action" />
-              <span>Loading the model into memory. This can take a minute.</span>
+          <button
+            type="button"
+            class="btn btn-link btn-sm p-0"
+            :aria-expanded="showDownloads"
+            @click="showDownloads = !showDownloads"
+          >
+            What gets downloaded?
+          </button>
+          <div v-if="showDownloads" class="small text-secondary mt-2 model-setup__downloads">
+            <p class="mb-1">
+              <span class="fw-medium text-body">llama.cpp</span>, the free program that runs the model on this
+              computer, from github.com<template v-if="runtimeVariant"> ({{ formatBytes(runtimeVariant.download_bytes) }}, {{ runtimeVariant.label }})</template>.
+            </p>
+            <p v-if="chosen" class="mb-1">
+              <span class="fw-medium text-body">{{ chosen.label }}</span>, from huggingface.co ({{ formatBytes(chosen.download_bytes) }}).
+            </p>
+            <p v-else class="mb-1">
+              The model recommended for this computer, from huggingface.co.
+            </p>
+            <p class="mb-0">
+              Downloaded once and stay on this computer. Your documents are never sent anywhere.
+            </p>
+          </div>
+        </template>
+
+        <!-- Set up: start, starting, ready -->
+        <template v-else-if="models.serversState === 'starting' && models.runningChosen">
+          <div class="d-flex align-items-center gap-2">
+            <app-icon :name="IPhCircleNotch" spin class="text-action" />
+            <span>Loading the model into memory. This can take a minute.</span>
+          </div>
+        </template>
+        <template v-else-if="models.serversState === 'ready' && models.runningChosen">
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2 flex-grow-1">
+              <app-icon :name="IPhCheckCircle" class="text-success" size="lg" />
+              <span>Ready. The model is running on this computer, and runs will use it.</span>
             </div>
-          </template>
-          <template v-else-if="models.serversState === 'ready' && models.runningChosen">
-            <div class="d-flex flex-wrap align-items-center gap-3">
-              <div class="d-flex align-items-center gap-2 flex-grow-1">
-                <app-icon :name="IPhCheckCircle" class="text-success" size="lg" />
-                <span>Ready. The model is running on this computer, and runs will use it.</span>
-              </div>
-              <button-icon
-                variant="outline-secondary"
-                size="sm"
-                :icon-left="IPhStop"
-                label="Stop the model"
-                :loading="models.busy === 'stop'"
-                @click="models.stopServers()"
-              />
-            </div>
-          </template>
-          <template v-else>
-            <div v-if="startError && models.runningChosen" class="alert alert-danger py-2">
-              The model could not start: {{ startError }}
-              <button v-if="log" type="button" class="btn btn-link btn-sm p-0 ms-1" @click="showLog = !showLog">
-                {{ showLog ? 'Hide details' : 'Show details' }}
-              </button>
-              <pre v-if="showLog" class="small mt-2 mb-0 text-pre-wrap">{{ log }}</pre>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <button-icon
-                variant="action"
-                :icon-left="IPhPlay"
-                :label="models.serversState === 'stopped' || models.runningChosen ? 'Load the model' : 'Switch to this model'"
-                :loading="models.busy === 'start'"
-                @click="models.startServers()"
-              />
-              <span class="small text-secondary">Downloaded. Start it to read documents.</span>
-            </div>
-          </template>
+            <button-icon
+              variant="outline-secondary"
+              size="sm"
+              :icon-left="IPhStop"
+              label="Stop the model"
+              :loading="models.busy === 'stop'"
+              @click="models.stopServers()"
+            />
+          </div>
+        </template>
+        <template v-else-if="chosen">
+          <div v-if="startError && models.runningChosen" class="alert alert-danger py-2">
+            The model could not start: {{ startError }}
+            <button v-if="log" type="button" class="btn btn-link btn-sm p-0 ms-1" @click="showLog = !showLog">
+              {{ showLog ? 'Hide details' : 'Show details' }}
+            </button>
+            <pre v-if="showLog" class="small mt-2 mb-0 text-pre-wrap">{{ log }}</pre>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <button-icon
+              variant="action"
+              :icon-left="IPhPlay"
+              :label="models.serversState === 'stopped' || models.runningChosen ? 'Load the model' : 'Switch to this model'"
+              :loading="models.busy === 'start'"
+              @click="models.startServers()"
+            />
+            <span class="small text-secondary">Downloaded. Start it to read documents.</span>
+          </div>
         </template>
       </div>
     </section>
